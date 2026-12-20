@@ -1,0 +1,9 @@
+[Unit]
+Description=Terrarium: automatic update from GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=TERRARIUM_USER=@USER@
+ExecStart=@DIR@/scripts/auto_update.sh

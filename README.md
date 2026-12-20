@@ -100,6 +100,12 @@ cd ~/terrarium-monitor && git pull && ./install.sh
 Η τελευταία φέρνει τις αλλαγές από το GitHub και ξαναστήνει τις υπηρεσίες
 χωρίς να πειράξει τη βάση.
 
+Για **αυτόματη ενημέρωση κάθε νύχτα** από το GitHub:
+
+```bash
+cd ~/terrarium-monitor && AUTO_UPDATE=1 ./install.sh
+```
+
 ## Μεταφορά των μετρήσεων από παλιό Pi
 Αντέγραψε το αρχείο `database/terrarium.db` από το παλιό Pi στον φάκελο
 `~/terrarium-monitor/database/` του καινούριου, πριν τρέξεις το `install.sh`.

@@ -1,0 +1,10 @@
+[Unit]
+Description=Terrarium: check GitHub for updates every night
+
+[Timer]
+OnCalendar=*-*-* 04:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

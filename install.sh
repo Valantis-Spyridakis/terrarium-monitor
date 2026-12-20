@@ -4,6 +4,8 @@
 # Χρήση (μέσα στον φάκελο του project):
 #   ./install.sh              όλα, με μέτρηση κάθε 15 λεπτά
 #   READ_EVERY=10min ./install.sh   μέτρηση κάθε 10 λεπτά
+#   AUTO_UPDATE=1 ./install.sh      + αυτόματη ενημέρωση από το GitHub κάθε νύχτα
+#   AUTO_UPDATE=0 ./install.sh      απενεργοποίηση της αυτόματης ενημέρωσης
 #
 # Μπορείς να το ξανατρέξεις όσες φορές θέλεις: δεν σβήνει τη βάση.
 set -euo pipefail
@@ -11,6 +13,11 @@ set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 USER_NAME="${SUDO_USER:-$USER}"
 READ_EVERY="${READ_EVERY:-15min}"
+# Αν δεν οριστεί, κρατάει ό,τι ίσχυε ήδη στο Pi.
+if [[ -z "${AUTO_UPDATE:-}" ]]; then
+  AUTO_UPDATE=0
+  systemctl is-enabled --quiet terrarium-update.timer 2>/dev/null && AUTO_UPDATE=1
+fi
 
 if [[ "$USER_NAME" == "root" ]]; then
   echo "Τρέξε το ως κανονικός χρήστης (χωρίς sudo): ./install.sh" >&2
@@ -52,12 +59,12 @@ elif [[ -t 0 ]]; then
 fi
 
 echo "==> 6/6 Αυτόματη εκκίνηση (systemd)"
-for u in terrarium-web.service terrarium-read.service terrarium-read.timer; do
-  sed -e "s|@USER@|$USER_NAME|g" -e "s|@DIR@|$DIR|g" -e "s|@INTERVAL@|$READ_EVERY|g" \
-    "$DIR/systemd/$u" | sudo tee "/etc/systemd/system/$u" >/dev/null
-done
-sudo systemctl daemon-reload
-sudo systemctl enable --now terrarium-web.service terrarium-read.timer
+if [[ "$AUTO_UPDATE" == 1 ]]; then
+  sudo "$DIR/scripts/install_units.sh" "$USER_NAME" "$READ_EVERY" auto
+  echo "   Αυτόματη ενημέρωση από το GitHub: ενεργή (κάθε νύχτα ~04:00)"
+else
+  sudo "$DIR/scripts/install_units.sh" "$USER_NAME" "$READ_EVERY"
+fi
 
 IP="$(hostname -I | awk '{print $1}')"
 echo

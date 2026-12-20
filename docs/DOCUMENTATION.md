@@ -163,13 +163,15 @@ i2cdetect -y 1
 ## 5. Δομή του project
 
 ```
-terrarium/
+terrarium-monitor/
 ├── arduino/
 │   └── moisture/
 │       └── moisture.ino        Κώδικας Arduino (έδαφος → USB)
 ├── scripts/
 │   ├── read_sensors.py         Διαβάζει αισθητήρες → βάση → ThingSpeak
-│   └── setup_db.py             Φτιάχνει τη βάση και τους πίνακες
+│   ├── setup_db.py             Φτιάχνει τη βάση και τους πίνακες
+│   ├── install_units.sh        Γράφει τις υπηρεσίες systemd (το καλεί το install.sh)
+│   └── auto_update.sh          Αυτόματη ενημέρωση από το GitHub
 ├── web/
 │   ├── app.py                  Ο server της ιστοσελίδας (Flask)
 │   └── templates/
@@ -177,7 +179,9 @@ terrarium/
 ├── systemd/                    Πρότυπα για αυτόματη εκκίνηση
 │   ├── terrarium-web.service
 │   ├── terrarium-read.service
-│   └── terrarium-read.timer
+│   ├── terrarium-read.timer
+│   ├── terrarium-update.service
+│   └── terrarium-update.timer
 ├── docs/
 │   └── DOCUMENTATION.md        Αυτό το αρχείο
 ├── install.sh                  Εγκατάσταση με μία εντολή
@@ -431,12 +435,18 @@ sudo reboot
 5. Φτιάχνει τη βάση (`setup_db.py`).
 6. Ζητάει το κλειδί του ThingSpeak, αν δεν υπάρχει ήδη.
 7. Γράφει τις υπηρεσίες systemd με τον σωστό χρήστη και φάκελο, και τις
-   ενεργοποιεί.
+   ενεργοποιεί (μέσω του `scripts/install_units.sh`).
 
 Μπορεί να ξανατρέξει όσες φορές θέλεις. Δεν σβήνει ούτε τη βάση ούτε το κλειδί.
 
-Επιλογή: `READ_EVERY=10min ./install.sh` για άλλο διάστημα μέτρησης.
-Επιτρεπτές μορφές: `5min`, `15min`, `1h` κ.λπ.
+Επιλογές:
+- `READ_EVERY=10min ./install.sh`: άλλο διάστημα μέτρησης. Επιτρεπτές
+  μορφές: `5min`, `15min`, `1h` κ.λπ.
+- `AUTO_UPDATE=1 ./install.sh`: ενεργοποιεί την αυτόματη ενημέρωση από το
+  GitHub ([ενότητα 12](#12-ενημέρωση-αντίγραφα-ασφαλείας-μεταφορά)).
+- `AUTO_UPDATE=0 ./install.sh`: την απενεργοποιεί.
+
+Αν δεν δώσεις `AUTO_UPDATE`, κρατάει ό,τι ίσχυε ήδη στο Pi.
 
 ---
 
@@ -447,6 +457,8 @@ sudo reboot
 | `terrarium-web.service` | Η ιστοσελίδα | Συνέχεια, από την εκκίνηση. Αν σταματήσει, ξαναξεκινάει σε 5 δευτ. |
 | `terrarium-read.timer` | Χρονοδιακόπτης μετρήσεων | 1 λεπτό μετά την εκκίνηση και μετά κάθε 15 λεπτά |
 | `terrarium-read.service` | Μία μέτρηση (`read_sensors.py`) | Όποτε το ξεκινάει ο χρονοδιακόπτης |
+| `terrarium-update.timer` | Χρονοδιακόπτης αυτόματης ενημέρωσης (προαιρετικός) | Κάθε νύχτα γύρω στις 04:00 |
+| `terrarium-update.service` | Ενημέρωση από το GitHub (`auto_update.sh`) | Όποτε το ξεκινάει ο χρονοδιακόπτης |
 
 Τα πρότυπα βρίσκονται στον φάκελο `systemd/`. Το `install.sh` τα αντιγράφει
 στο `/etc/systemd/system/`.
@@ -489,10 +501,56 @@ sudo systemctl restart terrarium-web
 ## 12. Ενημέρωση, αντίγραφα ασφαλείας, μεταφορά
 
 ### Ενημέρωση από το GitHub
+Το Pi **δεν** παίρνει μόνο του τις αλλαγές του GitHub, εκτός αν ενεργοποιήσεις
+την αυτόματη ενημέρωση.
+
+**Χειροκίνητα:**
 
 ```bash
 cd ~/terrarium-monitor && git pull && ./install.sh
 ```
+
+**Αυτόματα, κάθε νύχτα:** ενεργοποίηση μία φορά με
+
+```bash
+cd ~/terrarium-monitor && AUTO_UPDATE=1 ./install.sh
+```
+
+Κάθε νύχτα γύρω στις 04:00 το Pi ελέγχει το `main` στο GitHub. Αν βρει νέα
+έκδοση:
+1. την κατεβάζει (`git pull`),
+2. εγκαθιστά νέες βιβλιοθήκες, αν άλλαξε το `requirements.txt`,
+3. ξαναγράφει τις υπηρεσίες, κρατώντας το ίδιο διάστημα μέτρησης,
+4. ξαναξεκινάει το site.
+
+Η βάση και το κλειδί του ThingSpeak δεν πειράζονται. Αν το Pi ήταν κλειστό
+στις 04:00, ο έλεγχος γίνεται μόλις ανοίξει.
+
+Για ασφάλεια, η ενημέρωση **παραλείπεται** αν έχεις αλλάξει αρχεία πάνω στο
+Pi ή έχεις κάνει commits εκεί που δεν είναι στο GitHub, ώστε να μη χαθεί η
+δουλειά σου.
+
+Τι έγινε στην τελευταία ενημέρωση:
+
+```bash
+journalctl -u terrarium-update -n 20 --no-pager
+```
+
+Ενημέρωση τώρα, χωρίς αναμονή:
+
+```bash
+sudo systemctl start terrarium-update.service
+```
+
+Απενεργοποίηση:
+
+```bash
+cd ~/terrarium-monitor && AUTO_UPDATE=0 ./install.sh
+```
+
+> Με την αυτόματη ενημέρωση, ό,τι ανεβαίνει στο `main` φτάνει στο Pi την
+> επόμενη νύχτα. Δοκίμαζε τις αλλαγές πριν τις ανεβάσεις. Αν κάτι χαλάσει,
+> δες το log παραπάνω και το `journalctl -u terrarium-read`.
 
 
 ### Αντίγραφο ασφαλείας της βάσης
@@ -611,6 +669,9 @@ journalctl -u terrarium-web -n 30 --no-pager
   **Μην** το ανοίξεις στο internet με port forwarding ή Tailscale Funnel χωρίς
   να προστεθεί πρώτα σύνδεση με κωδικό.
 - Για πρόσβαση από έξω χρησιμοποίησε το ThingSpeak, όπου το Pi μόνο στέλνει.
+- Η **αυτόματη ενημέρωση** τρέχει ό,τι υπάρχει στο `main` αυτού του
+  repository. Αν έχεις κάνει δικό σου αντίγραφο (fork), βάλε το Pi να
+  ενημερώνεται από το δικό σου και όχι από ξένο repository.
 - Πριν συνδέσεις οτιδήποτε στο σχολικό δίκτυο, ζήτα άδεια από τον υπεύθυνο.
 
 ---
@@ -628,4 +689,6 @@ journalctl -u terrarium-web -n 30 --no-pager
 | βρω την IP του Pi | `hostname -I` |
 | ξαναξεκινήσω το site | `sudo systemctl restart terrarium-web` |
 | ενημερώσω από το GitHub | `cd ~/terrarium-monitor && git pull && ./install.sh` |
+| ενεργοποιήσω την αυτόματη ενημέρωση | `cd ~/terrarium-monitor && AUTO_UPDATE=1 ./install.sh` |
+| δω την τελευταία αυτόματη ενημέρωση | `journalctl -u terrarium-update -n 20 --no-pager` |
 | κρατήσω αντίγραφο της βάσης | `sqlite3 ~/terrarium-monitor/database/terrarium.db ".backup '$HOME/terrarium-backup-$(date +%F).db'"` |
