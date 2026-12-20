@@ -1,1 +1,105 @@
 # terrarium-monitor
+Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
+
+Μετράει CO₂, θερμοκρασία και υγρασία αέρα (SCD30), φως (TSL2591) και υγρασία
+εδάφους (capacitive αισθητήρας μέσω Arduino), τα αποθηκεύει σε βάση SQLite,
+και τα δείχνει σε ιστοσελίδα με γραφήματα.
+
+Αναλυτική τεκμηρίωση (υλικά, συνδεσμολογία, βάση, site, ThingSpeak,
+αντιμετώπιση προβλημάτων): [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)
+
+## Φάκελοι
+
+| Φάκελος | Τι έχει |
+|---|---|
+| `arduino/moisture/` | Κώδικας για το Arduino (αισθητήρας εδάφους → USB) |
+| `scripts/read_sensors.py` | Διαβάζει όλους τους αισθητήρες και γράφει στη βάση |
+| `scripts/setup_db.py` | Φτιάχνει τη βάση και τους πίνακες |
+| `web/` | Η ιστοσελίδα (Flask) στη θύρα 5000 |
+| `systemd/` | Ρυθμίσεις για αυτόματη εκκίνηση (τις εγκαθιστά το `install.sh`) |
+| `database/` | Η βάση `terrarium.db`. Φτιάχνεται στην εγκατάσταση, δεν ανεβαίνει στο GitHub |
+
+## Εγκατάσταση σε καινούριο Raspberry Pi
+
+Χρειάζεται Raspberry Pi OS. Στο τερματικό του Pi:
+
+```bash
+sudo apt install -y git
+```
+
+```bash
+git clone https://github.com/Valantis-Spyridakis/terrarium-monitor.git ~/terrarium-monitor
+```
+
+```bash
+cd ~/terrarium-monitor && ./install.sh
+```
+
+```bash
+sudo reboot
+```
+
+Μετά την επανεκκίνηση όλα ξεκινάνε μόνα τους:
+- το site στο `http://<ip-του-pi>:5000`,
+- μέτρηση των αισθητήρων κάθε 15 λεπτά.
+
+Για άλλο διάστημα μέτρησης: `READ_EVERY=10min ./install.sh`.
+
+### Arduino
+Ανέβασε το `arduino/moisture/moisture.ino` με το Arduino IDE και σύνδεσε
+το Arduino στο Pi με USB. Αν αλλάξεις αισθητήρα, ξαναβάλε τις τιμές
+βαθμονόμησης `WET_VALUE` και `DRY_VALUE`.
+
+### Συνδεσμολογία (I2C, όλα στα ίδια pins)
+
+| Αισθητήρας | Pi |
+|---|---|
+| VCC | 3.3V (pin 1) |
+| GND | GND (pin 6) |
+| SDA | GPIO2 (pin 3) |
+| SCL | GPIO3 (pin 5) |
+
+Έλεγχος: `i2cdetect -y 1` πρέπει να δείχνει `29` (TSL2591) και `61` (SCD30).
+
+Αν το SCD30 δίνει σφάλματα, πρόσθεσε στο `/boot/firmware/config.txt` τη γραμμή
+`dtparam=i2c_arm_baudrate=10000` και κάνε επανεκκίνηση.
+
+## ThingSpeak (προβολή από έξω)
+Μετά από κάθε μέτρηση το `read_sensors.py` στέλνει τις τιμές στο κανάλι ThingSpeak,
+ώστε να φαίνονται από οπουδήποτε χωρίς να ανοίξει το Pi στο internet.
+
+| Field | Τιμή |
+|---|---|
+| 1 | CO2 (ppm) |
+| 2 | Θερμοκρασία (°C) |
+| 3 | Υγρασία αέρα (%) |
+| 4 | Φως (lux) |
+| 5 | Visible |
+| 6 | Infrared |
+| 7 | Έδαφος raw |
+| 8 | Υγρασία εδάφους (%) |
+
+Το `install.sh` ζητάει το **Write API Key** και το αποθηκεύει στο αρχείο
+`thingspeak.key`, που δεν ανεβαίνει ποτέ στο GitHub. Αν δεν δοθεί κλειδί,
+όλα δουλεύουν κανονικά χωρίς αποστολή.
+
+## Χρήσιμες εντολές
+
+```bash
+systemctl status terrarium-web terrarium-read.timer
+```
+
+```bash
+journalctl -u terrarium-read -n 20
+```
+
+```bash
+cd ~/terrarium-monitor && git pull && ./install.sh
+```
+
+Η τελευταία φέρνει τις αλλαγές από το GitHub και ξαναστήνει τις υπηρεσίες
+χωρίς να πειράξει τη βάση.
+
+## Μεταφορά των μετρήσεων από παλιό Pi
+Αντέγραψε το αρχείο `database/terrarium.db` από το παλιό Pi στον φάκελο
+`~/terrarium-monitor/database/` του καινούριου, πριν τρέξεις το `install.sh`.

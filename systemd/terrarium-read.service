@@ -1,0 +1,8 @@
+[Unit]
+Description=Terrarium: read sensors once and save to the database
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@DIR@
+ExecStart=@DIR@/.venv/bin/python @DIR@/scripts/read_sensors.py

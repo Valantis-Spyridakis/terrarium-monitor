@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Στήνει το terrarium σε ένα καινούριο Raspberry Pi.
+#
+# Χρήση (μέσα στον φάκελο του project):
+#   ./install.sh              όλα, με μέτρηση κάθε 15 λεπτά
+#   READ_EVERY=10min ./install.sh   μέτρηση κάθε 10 λεπτά
+#
+# Μπορείς να το ξανατρέξεις όσες φορές θέλεις: δεν σβήνει τη βάση.
+set -euo pipefail
+
+DIR="$(cd "$(dirname "$0")" && pwd)"
+USER_NAME="${SUDO_USER:-$USER}"
+READ_EVERY="${READ_EVERY:-15min}"
+
+if [[ "$USER_NAME" == "root" ]]; then
+  echo "Τρέξε το ως κανονικός χρήστης (χωρίς sudo): ./install.sh" >&2
+  exit 1
+fi
+
+echo "==> 1/6 Πακέτα συστήματος"
+sudo apt-get update
+sudo apt-get install -y python3-venv python3-pip i2c-tools
+
+echo "==> 2/6 Ενεργοποίηση I2C"
+if command -v raspi-config >/dev/null; then
+  sudo raspi-config nonint do_i2c 0
+else
+  echo "   (δεν βρέθηκε raspi-config: ενεργοποίησε το I2C με το χέρι)"
+fi
+
+echo "==> 3/6 Δικαιώματα για I2C και USB (Arduino)"
+sudo usermod -aG i2c,dialout "$USER_NAME"
+
+echo "==> 4/6 Python περιβάλλον (.venv) και βιβλιοθήκες"
+python3 -m venv "$DIR/.venv"
+"$DIR/.venv/bin/pip" install --upgrade pip
+"$DIR/.venv/bin/pip" install -r "$DIR/requirements.txt"
+
+echo "==> 5/6 Βάση δεδομένων"
+"$DIR/.venv/bin/python" "$DIR/scripts/setup_db.py"
+
+echo "==> ThingSpeak (προαιρετικό)"
+KEY_FILE="$DIR/thingspeak.key"
+if [[ -s "$KEY_FILE" ]]; then
+  echo "   Υπάρχει ήδη κλειδί ThingSpeak."
+elif [[ -t 0 ]]; then
+  read -rsp "   Επικόλλησε το Write API Key του ThingSpeak (ή Enter για παράλειψη): " TS_KEY; echo
+  if [[ -n "$TS_KEY" ]]; then
+    (umask 077; printf '%s\n' "$TS_KEY" > "$KEY_FILE")
+    echo "   Αποθηκεύτηκε."
+  fi
+fi
+
+echo "==> 6/6 Αυτόματη εκκίνηση (systemd)"
+for u in terrarium-web.service terrarium-read.service terrarium-read.timer; do
+  sed -e "s|@USER@|$USER_NAME|g" -e "s|@DIR@|$DIR|g" -e "s|@INTERVAL@|$READ_EVERY|g" \
+    "$DIR/systemd/$u" | sudo tee "/etc/systemd/system/$u" >/dev/null
+done
+sudo systemctl daemon-reload
+sudo systemctl enable --now terrarium-web.service terrarium-read.timer
+
+IP="$(hostname -I | awk '{print $1}')"
+echo
+echo "Έτοιμο! Το site: http://$IP:5000"
+echo "Κάνε μία επανεκκίνηση (sudo reboot) ώστε να ισχύσουν το I2C και τα δικαιώματα."

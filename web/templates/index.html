@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terrarium Monitor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+  <style>
+    :root {
+      --bg:#070d07; --surface:#0d1a0e; --border:#1e3520; --accent:#2ecc5a;
+      --text:#e4efe5; --muted:#6b8f6e;
+      --co2:#fbbf24; --temp:#f87171; --hum:#60a5fa; --lux:#fde68a; --soil:#a78bfa;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background:var(--bg); color:var(--text); font-family:'Space Grotesk',sans-serif; min-height:100vh; padding:2rem; }
+
+    /* Header */
+    .header { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;
+              margin-bottom:1.5rem; padding-bottom:1rem; border-bottom:1px solid var(--border); }
+    .header-left { display:flex; align-items:center; gap:.75rem; }
+    h1 { font-size:1.4rem; font-weight:600; letter-spacing:.1em; text-transform:uppercase; }
+    .live-dot { width:8px; height:8px; background:var(--accent); border-radius:50%; animation:breathe 2.5s ease-in-out infinite; }
+    .live-dot.paused { background:var(--muted); animation:none; }
+    @keyframes breathe { 0%,100%{box-shadow:0 0 0 0 rgba(46,204,90,.5);} 50%{box-shadow:0 0 0 7px rgba(46,204,90,0);} }
+    @media (prefers-reduced-motion: reduce) { .live-dot { animation:none; } }
+    .last-updated { font-family:'JetBrains Mono',monospace; font-size:.72rem; color:var(--muted); }
+
+    /* Range controls */
+    .controls { display:flex; flex-wrap:wrap; gap:.75rem 1.25rem; align-items:center; margin-bottom:.6rem; }
+    .presets { display:flex; gap:.4rem; flex-wrap:wrap; }
+    button, input { font-family:'JetBrains Mono',monospace; font-size:.75rem; color:var(--text);
+                    background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:.5rem .8rem; }
+    button { cursor:pointer; }
+    button:hover { border-color:var(--accent); }
+    button.active { background:var(--accent); border-color:var(--accent); color:#04110a; font-weight:600; }
+    :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    .custom { display:flex; gap:.4rem; align-items:center; flex-wrap:wrap; color:var(--muted); font-size:.75rem; }
+    input[type=datetime-local] { color-scheme:dark; }
+    .range-info { font-family:'JetBrains Mono',monospace; font-size:.72rem; color:var(--muted); margin-bottom:1.5rem; min-height:1.1em; }
+
+    /* Cards */
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem; margin-bottom:1.5rem; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.2rem 1.3rem; }
+    .card-label { font-size:.8rem; font-weight:600; margin-bottom:.6rem; }
+    .card-value { font-family:'JetBrains Mono',monospace; font-size:2.1rem; font-weight:600; line-height:1; }
+    .card-unit { font-family:'JetBrains Mono',monospace; font-size:.75rem; color:var(--muted); margin:.2rem 0 .8rem; }
+    .card-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:.3rem; font-family:'JetBrains Mono',monospace;
+                  font-size:.68rem; color:var(--muted); border-top:1px solid var(--border); padding-top:.6rem; }
+    .card-stats b { display:block; color:var(--text); font-weight:600; font-size:.78rem; }
+
+    /* Charts */
+    .charts { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+    @media (max-width:760px) { .charts { grid-template-columns:1fr; } body { padding:1rem; } }
+    .chart-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.2rem 1.3rem; min-width:0; }
+    .chart-card.wide { grid-column:1 / -1; }
+    .chart-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; }
+    .chart-title { font-size:.85rem; font-weight:600; color:var(--text); }
+    .csv { font-family:'JetBrains Mono',monospace; font-size:.7rem; color:var(--muted); text-decoration:none;
+           border:1px solid var(--border); border-radius:6px; padding:.25rem .5rem; }
+    .csv:hover { color:var(--accent); border-color:var(--accent); }
+    .chart-wrap { position:relative; height:220px; }
+    .hint { margin-top:1.2rem; font-size:.75rem; color:var(--muted); }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="live-dot" id="dot"></div>
+    <h1>Terrarium Monitor</h1>
+  </div>
+  <div class="last-updated" id="ts">—</div>
+</div>
+
+<div class="controls">
+  <div class="presets" id="presets">
+    <button data-h="1">1 ώρα</button>
+    <button data-h="6">6 ώρες</button>
+    <button data-h="24" class="active">24 ώρες</button>
+    <button data-h="168">7 ημέρες</button>
+    <button data-h="720">30 ημέρες</button>
+    <button data-h="0">Όλα</button>
+  </div>
+  <div class="custom">
+    <label for="from">Από</label><input type="datetime-local" id="from">
+    <label for="to">έως</label><input type="datetime-local" id="to">
+    <button id="apply">Εφαρμογή</button>
+    <button id="reset" hidden>Επαναφορά</button>
+  </div>
+</div>
+<div class="range-info" id="info"></div>
+
+<div class="cards" id="cards"></div>
+<div class="charts" id="charts"></div>
+
+<p class="hint">Σύρε πάνω σε ένα γράφημα για zoom σε συγκεκριμένο διάστημα· όλα τα γραφήματα φορτώνουν ξανά με μεγαλύτερη ακρίβεια. Κλικ στο υπόμνημα κρύβει μια καμπύλη.</p>
+
+<script>
+  const GRID = 'rgba(30,53,32,0.9)', TICK = '#6b8f6e';
+  const MONO = { family: 'JetBrains Mono', size: 10 };
+  const AX = { ticks: { color: TICK, font: MONO }, grid: { color: GRID } };
+
+  // Κάρτες τρεχουσών τιμών
+  const CARDS = [
+    { src:'scd30', k:'co2',         label:'CO₂',             unit:'ppm', color:'--co2',  dec:0 },
+    { src:'scd30', k:'temperature', label:'Θερμοκρασία',     unit:'°C',  color:'--temp', dec:1 },
+    { src:'scd30', k:'humidity',    label:'Υγρασία αέρα',    unit:'%',   color:'--hum',  dec:1 },
+    { src:'tsl',   k:'lux',         label:'Φως',             unit:'lux', color:'--lux',  dec:1 },
+    { src:'soil',  k:'percentage',  label:'Υγρασία εδάφους', unit:'%',   color:'--soil', dec:0 },
+  ];
+
+  // Γραφήματα
+  const CHARTS = [
+    { id:'co2',  title:'CO₂ (ppm)', src:'scd30', wide:true,
+      series:[{ k:'co2', label:'CO₂ ppm', color:'#fbbf24', fill:true }] },
+    { id:'th',   title:'Θερμοκρασία & υγρασία αέρα', src:'scd30',
+      series:[{ k:'temperature', label:'Θερμοκρασία °C', color:'#f87171', axis:'y' },
+              { k:'humidity',    label:'Υγρασία %',      color:'#60a5fa', axis:'y1' }] },
+    { id:'lux',  title:'Φως (lux)', src:'tsl',
+      series:[{ k:'lux', label:'Lux', color:'#fde68a', fill:true }] },
+    { id:'soil', title:'Υγρασία εδάφους (%)', src:'soil', wide:true,
+      series:[{ k:'percentage', label:'Υγρασία εδάφους %', color:'#a78bfa', fill:true }] },
+  ];
+
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const pad = n => String(n).padStart(2, '0');
+  const fmt = ms => { const d = new Date(ms);
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+  const parse = ts => new Date(ts.replace(' ', 'T')).getTime();
+  const num = (v, d) => v == null ? '—' : (+v).toFixed(d);
+
+  // State: ή κυλιόμενο διάστημα (hours) ή σταθερό (from/to σε ms)
+  const state = { hours: 24, from: null, to: null, lastHours: 24 };
+  let loading = false;
+
+  // ---------- Build DOM ----------
+  document.getElementById('cards').innerHTML = CARDS.map((c, i) => `
+    <div class="card">
+      <div class="card-label" style="color:var(${c.color})">${c.label}</div>
+      <div class="card-value" id="cv${i}" style="color:var(${c.color})">—</div>
+      <div class="card-unit">${c.unit}</div>
+      <div class="card-stats">
+        <span>min<b id="cmin${i}">—</b></span><span>μέσος<b id="cavg${i}">—</b></span><span>max<b id="cmax${i}">—</b></span>
+      </div>
+    </div>`).join('');
+
+  document.getElementById('charts').innerHTML = CHARTS.map(c => `
+    <div class="chart-card ${c.wide ? 'wide' : ''}">
+      <div class="chart-head">
+        <div class="chart-title">${c.title}</div>
+        <a class="csv" id="csv-${c.id}" href="#" download>CSV</a>
+      </div>
+      <div class="chart-wrap"><canvas id="c-${c.id}"></canvas></div>
+    </div>`).join('');
+
+  // ---------- Charts ----------
+  const charts = {};
+  CHARTS.forEach(c => {
+    const dual = c.series.some(s => s.axis === 'y1');
+    charts[c.id] = new Chart(document.getElementById('c-' + c.id), {
+      type: 'line',
+      data: { datasets: c.series.map(s => ({
+        label: s.label, borderColor: s.color, yAxisID: s.axis || 'y', data: [],
+        backgroundColor: s.color + '14', fill: !!s.fill,
+        borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, tension: 0.3,
+      })) },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        interaction: { intersect: false, mode: 'index' },
+        plugins: {
+          legend: { labels: { color: TICK, font: MONO, boxWidth: 10 } },
+          zoom: { zoom: {
+            mode: 'x',
+            drag: { enabled: true, backgroundColor: 'rgba(46,204,90,0.15)', borderColor: '#2ecc5a', borderWidth: 1 },
+            onZoomComplete: ({ chart }) => onZoom(chart),
+          } },
+        },
+        scales: {
+          x: { ...AX, type: 'time',
+               time: { tooltipFormat: 'dd/MM/yyyy HH:mm',
+                       displayFormats: { minute:'HH:mm', hour:'dd/MM HH:mm', day:'dd/MM', month:'MMM yyyy' } } },
+          y: { ...AX, position: 'left' },
+          ...(dual ? { y1: { position: 'right', ticks: { color: TICK, font: MONO }, grid: { drawOnChartArea: false } } } : {}),
+        },
+      },
+    });
+  });
+
+  // ---------- Data loading ----------
+  function queryString() {
+    return state.from
+      ? `from=${encodeURIComponent(fmt(state.from))}&to=${encodeURIComponent(fmt(state.to))}`
+      : `hours=${state.hours}`;
+  }
+
+  function bucketText(s) {
+    if (s <= 1) return 'κάθε μέτρηση';
+    if (s < 60) return `μέσος όρος ανά ${s} δλ`;
+    if (s < 3600) return `μέσος όρος ανά ${Math.round(s/60)} λεπτά`;
+    return `μέσος όρος ανά ${(s/3600).toFixed(1)} ώρες`;
+  }
+
+  async function load() {
+    if (loading) return;
+    loading = true;
+    try {
+      const d = await fetch('/api/history?' + queryString()).then(r => r.json());
+      const from = parse(d.range.from), to = parse(d.range.to);
+
+      CHARTS.forEach(c => {
+        const ch = charts[c.id];
+        c.series.forEach((s, i) => {
+          ch.data.datasets[i].data = d.data[c.src].map(r => ({ x: parse(r.timestamp), y: r[s.k] }));
+        });
+        ch.options.scales.x.min = from;
+        ch.options.scales.x.max = to;
+        ch.update();
+        document.getElementById('csv-' + c.id).href = `/api/export/${c.src}?` + queryString();
+      });
+
+      CARDS.forEach((c, i) => {
+        const latest = d.latest[c.src] || {}, st = (d.stats[c.src] || {})[c.k] || {};
+        document.getElementById('cv' + i).textContent   = num(latest[c.k], c.dec);
+        document.getElementById('cmin' + i).textContent = num(st.min, c.dec);
+        document.getElementById('cavg' + i).textContent = num(st.avg, c.dec);
+        document.getElementById('cmax' + i).textContent = num(st.max, c.dec);
+      });
+
+      document.getElementById('from').value = fmt(from).slice(0, 16).replace(' ', 'T');
+      document.getElementById('to').value   = fmt(to).slice(0, 16).replace(' ', 'T');
+      document.getElementById('info').textContent =
+        `${d.range.from.slice(0,16)} → ${d.range.to.slice(0,16)} · ${bucketText(d.range.bucket)}` +
+        (state.from ? ' · σταθερό διάστημα' : ' · αυτόματη ανανέωση κάθε λεπτό');
+      document.getElementById('ts').textContent = 'Ανανέωση ' + new Date().toLocaleTimeString('el');
+      document.getElementById('dot').classList.toggle('paused', !!state.from);
+      document.getElementById('reset').hidden = !state.from;
+    } catch (e) {
+      console.error(e);
+      document.getElementById('info').textContent = 'Σφάλμα φόρτωσης δεδομένων — έλεγξε ότι τρέχει το app.py.';
+    } finally {
+      loading = false;
+    }
+  }
+
+  // ---------- Interactions ----------
+  function setPreset(h) {
+    state.hours = state.lastHours = h;
+    state.from = state.to = null;
+    document.querySelectorAll('#presets button').forEach(b => b.classList.toggle('active', +b.dataset.h === h));
+    load();
+  }
+
+  function setCustom(from, to) {
+    if (!(to - from >= 60000)) return;   // τουλάχιστον 1 λεπτό
+    state.from = Math.round(from);
+    state.to = Math.round(to);
+    document.querySelectorAll('#presets button').forEach(b => b.classList.remove('active'));
+    load();
+  }
+
+  function onZoom(chart) {
+    const { min, max } = chart.scales.x;
+    if (!(max - min >= 60000)) { load(); return; }   // πολύ μικρό διάστημα: επαναφορά
+    setCustom(min, max);
+  }
+
+  document.getElementById('presets').addEventListener('click', e => {
+    if (e.target.dataset.h !== undefined) setPreset(+e.target.dataset.h);
+  });
+  document.getElementById('apply').addEventListener('click', () => {
+    const f = document.getElementById('from').value, t = document.getElementById('to').value;
+    if (f && t) setCustom(new Date(f).getTime(), new Date(t).getTime());
+  });
+  document.getElementById('reset').addEventListener('click', () => setPreset(state.lastHours));
+
+  load();
+  setInterval(() => { if (!state.from) load(); }, 60000);   // αυτόματη ανανέωση μόνο στα κυλιόμενα διαστήματα
+</script>
+</body>
+</html>

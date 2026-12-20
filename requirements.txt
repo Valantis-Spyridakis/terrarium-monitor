@@ -1,0 +1,7 @@
+# Python πακέτα για το Raspberry Pi (τα εγκαθιστά το install.sh)
+flask
+pyserial
+scd30-i2c
+adafruit-blinka
+gpiod>=2.2.2,<3   # χρειάζεται το blinka (board) στο Raspberry Pi
+adafruit-circuitpython-tsl2591
