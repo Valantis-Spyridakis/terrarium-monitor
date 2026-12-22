@@ -5,8 +5,19 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 εδάφους (capacitive αισθητήρας μέσω Arduino), τα αποθηκεύει σε βάση SQLite,
 και τα δείχνει σε ιστοσελίδα με γραφήματα.
 
+![Το τεράριουμ με τους αισθητήρες](docs/images/terrarium.jpg)
+
 Αναλυτική τεκμηρίωση (υλικά, συνδεσμολογία, βάση, site, ThingSpeak,
 αντιμετώπιση προβλημάτων): [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)
+
+## Η κατασκευή
+
+| | | |
+|---|---|---|
+| <img src="docs/images/sensors-inside.jpg" width="260" alt="Ο SCD30 μέσα στο τεράριουμ"> | <img src="docs/images/arduino-and-breadboard.jpg" width="260" alt="Arduino και breadboard πάνω στο καπάκι"> | <img src="docs/images/scd30-enclosure.jpg" width="260" alt="Ο SCD30 στη θήκη του"> |
+| Ο SCD30 στη θήκη του, πάνω στον κορμό | Arduino Uno και breadboard με T-Cobbler στο καπάκι | Ο SCD30 μέσα στη 3D εκτυπωμένη θήκη με σχισμές αερισμού |
+| <img src="docs/images/tsl2591-enclosure-back.jpg" width="260" alt="Ο TSL2591 από πίσω"> | <img src="docs/images/tsl2591-enclosure-window.jpg" width="260" alt="Το παράθυρο του TSL2591"> | |
+| Ο TSL2591X βιδωμένος στη θήκη του | Το παράθυρο του αισθητήρα φωτός, σφραγισμένο με κόλλα | |
 
 ## Φάκελοι
 
