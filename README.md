@@ -3,7 +3,10 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 
 Μετράει CO₂, θερμοκρασία και υγρασία αέρα (SCD30), φως (TSL2591) και υγρασία
 εδάφους (capacitive αισθητήρας μέσω Arduino), τα αποθηκεύει σε βάση SQLite,
-και τα δείχνει σε ιστοσελίδα με γραφήματα.
+και τα δείχνει σε ιστοσελίδα pixel art: ένα ζωντανό τεράριουμ που αλλάζει μαζί
+με τις μετρήσεις.
+
+![Η αρχική σελίδα του site](docs/images/site-home.png)
 
 ![Το τεράριουμ με τους αισθητήρες](docs/images/terrarium.jpg)
 
@@ -19,6 +22,22 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 | <img src="docs/images/tsl2591-enclosure-back.jpg" width="260" alt="Ο TSL2591 από πίσω"> | <img src="docs/images/tsl2591-enclosure-window.jpg" width="260" alt="Το παράθυρο του TSL2591"> | |
 | Ο TSL2591X βιδωμένος στη θήκη του | Το παράθυρο του αισθητήρα φωτός, σφραγισμένο με κόλλα | |
 
+## Το site
+
+| | | |
+|---|---|---|
+| <img src="docs/images/site-charts.png" width="380" alt="Γραφήματα στο θέμα Νύχτα"> | <img src="docs/images/site-phone.png" width="170" alt="Το site στο κινητό"> | <img src="docs/images/site-gameboy.png" width="170" alt="Το θέμα Game Boy"> |
+| Γραφήματα με zoom, σύγκριση και CSV | Στο κινητό | Θέμα Game Boy |
+
+*(Οι εικόνες έχουν δοκιμαστικά δεδομένα.)*
+
+- Η σκηνή δείχνει τις πραγματικές τιμές: λάμπα, βρεγμένο χώμα, σταγόνες στο τζάμι.
+- Φυτολόγιο, ρεκόρ, παράσημα και πρόβλεψη για το επόμενο πότισμα.
+- Τα γραφικά ζωγραφίζονται στον browser, οπότε το Pi (1 GB RAM) δεν κουράζεται.
+- Δουλεύει και χωρίς internet, αφού όλα βρίσκονται στο Pi.
+
+Τα όρια και τα φυτά αλλάζουν στο [`web/config.py`](web/config.py).
+
 ## Φάκελοι
 
 | Φάκελος | Τι έχει |
@@ -26,7 +45,7 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 | `arduino/moisture/` | Κώδικας για το Arduino (αισθητήρας εδάφους → USB) |
 | `scripts/read_sensors.py` | Διαβάζει όλους τους αισθητήρες και γράφει στη βάση |
 | `scripts/setup_db.py` | Φτιάχνει τη βάση και τους πίνακες |
-| `web/` | Η ιστοσελίδα (Flask) στη θύρα 5000 |
+| `web/` | Η ιστοσελίδα (Flask) στη θύρα 5000. Όρια και φυτά στο `web/config.py` |
 | `systemd/` | Ρυθμίσεις για αυτόματη εκκίνηση (τις εγκαθιστά το `install.sh`) |
 | `database/` | Η βάση `terrarium.db`. Φτιάχνεται στην εγκατάσταση, δεν ανεβαίνει στο GitHub |
 
