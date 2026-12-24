@@ -3,7 +3,7 @@
 #
 # Χρήση (μέσα στον φάκελο του project):
 #   ./install.sh              όλα, με μέτρηση κάθε 15 λεπτά
-#   READ_EVERY=10min ./install.sh   μέτρηση κάθε 10 λεπτά
+#   READ_EVERY=10min ./install.sh   μέτρηση κάθε 10 λεπτά (ισχύει και στις επόμενες εκτελέσεις)
 #   AUTO_UPDATE=1 ./install.sh      + αυτόματη ενημέρωση από το GitHub κάθε νύχτα
 #   AUTO_UPDATE=0 ./install.sh      απενεργοποίηση της αυτόματης ενημέρωσης
 #
@@ -12,8 +12,9 @@ set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 USER_NAME="${SUDO_USER:-$USER}"
+# Αν δεν οριστούν τα READ_EVERY και AUTO_UPDATE, κρατάει ό,τι ίσχυε ήδη στο Pi.
+READ_EVERY="${READ_EVERY:-$(sed -n 's/^OnUnitActiveSec=//p' /etc/systemd/system/terrarium-read.timer 2>/dev/null || true)}"
 READ_EVERY="${READ_EVERY:-15min}"
-# Αν δεν οριστεί, κρατάει ό,τι ίσχυε ήδη στο Pi.
 if [[ -z "${AUTO_UPDATE:-}" ]]; then
   AUTO_UPDATE=0
   systemctl is-enabled --quiet terrarium-update.timer 2>/dev/null && AUTO_UPDATE=1
@@ -26,7 +27,7 @@ fi
 
 echo "==> 1/6 Πακέτα συστήματος"
 sudo apt-get update
-sudo apt-get install -y python3-venv python3-pip i2c-tools
+sudo apt-get install -y python3-venv python3-pip i2c-tools sqlite3
 
 echo "==> 2/6 Ενεργοποίηση I2C"
 if command -v raspi-config >/dev/null; then
@@ -65,6 +66,7 @@ if [[ "$AUTO_UPDATE" == 1 ]]; then
 else
   sudo "$DIR/scripts/install_units.sh" "$USER_NAME" "$READ_EVERY"
 fi
+echo "   Μέτρηση κάθε $READ_EVERY"
 
 IP="$(hostname -I | awk '{print $1}')"
 echo
