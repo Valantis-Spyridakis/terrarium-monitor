@@ -1,4 +1,4 @@
-"""Αντίγραφα ασφαλείας της βάσης και της βαθμονόμησης σε USB, με οδηγίες στο τερματικό.
+"""Αντίγραφα ασφαλείας της βάσης και των ρυθμίσεων σε USB, με οδηγίες στο τερματικό.
 
     sudo .venv/bin/python scripts/backup.py            μενού
     sudo .venv/bin/python scripts/backup.py setup      κατευθείαν μία επιλογή:
@@ -26,9 +26,6 @@ from pathlib import Path
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.environ.get("TERRARIUM_DB", os.path.join(BASE_DIR, "database", "terrarium.db"))
 
-# Βαθμονόμηση: τη γράφει το calibrate.py. Μπορεί να μην υπάρχει.
-CALIBRATION_FILE = os.path.join(BASE_DIR, "calibration.json")
-
 # Ποιο USB διάλεξε ο χρήστης (δεν ανεβαίνει στο GitHub)
 CONFIG_FILE = os.path.join(BASE_DIR, "backup.json")
 
@@ -39,6 +36,14 @@ COMMAND = "cd ~/terrarium-monitor && sudo .venv/bin/python scripts/backup.py"
 FOLDER = "terrarium-backup"              # ο φάκελος των αντιγράφων μέσα στο USB
 MOUNT_POINT = "/run/terrarium-backup"    # εδώ συνδέεται το USB όσο γράφεται το αντίγραφο
 COPY_NAME = re.compile(r"terrarium_(\d{4}-\d\d-\d\d)_\d\d-\d\d-\d\d\.db")
+
+# Τα υπόλοιπα αρχεία που μπαίνουν στο USB: όνομα εκεί -> (αρχείο του project, δικαιώματα)
+EXTRA_FILES = {
+    "calibration.json": ("calibration.json", 0o644),     # η βαθμονόμηση, αν έχει γίνει
+    "thingspeak.key":   ("thingspeak.key", 0o600),       # το Write API Key, αν έχει δοθεί
+    "README.txt":       ("docs/RECOVERY.md", 0o644),     # οδηγίες για νέα κάρτα SD
+}
+
 KEEP_DAYS = 30                           # από τις παλιότερες ημέρες μένει ένα αντίγραφο ανά μήνα
 USB_WAIT = 15                            # δευτερόλεπτα που περιμένει να εμφανιστεί το USB
 
@@ -192,24 +197,32 @@ def copy_database(target):
                               "δεν άλλαξαν. Μπορεί να έχει πρόβλημα το USB ή η βάση.")
 
 
-def copy_calibration(folder):
-    """Αντιγράφει το calibration.json, αν υπάρχει. Στο USB μένει μόνο το πιο πρόσφατο."""
-    try:
-        with open(CALIBRATION_FILE, "rb") as fh:
-            data = fh.read()
-        json.loads(data)
-    except FileNotFoundError:
-        return False      # δεν έχει γίνει βαθμονόμηση: ό,τι υπάρχει ήδη στο USB μένει
-    except (OSError, ValueError) as e:
-        print(f"Το calibration.json δεν διαβάζεται και δεν αντιγράφηκε: {e}")
-        return False
-    target = os.path.join(folder, "calibration.json")
-    with open(target + ".tmp", "wb") as fh:
-        fh.write(data)
-        fh.flush()
-        os.fsync(fh.fileno())
-    os.replace(target + ".tmp", target)
-    return True
+def copy_extra_files(folder):
+    """Αντιγράφει τα EXTRA_FILES που υπάρχουν και επιστρέφει τα ονόματά τους. Στο USB μένουν τα πιο πρόσφατα.
+
+    Ό,τι λείπει ή έχει χαλάσει στο Pi δεν αντιγράφεται, ώστε να μη χαθεί το σωστό που έχει ήδη το USB.
+    """
+    copied = []
+    for name, (source, mode) in EXTRA_FILES.items():
+        try:
+            data = Path(BASE_DIR, source).read_bytes()
+            if name.endswith(".json"):
+                json.loads(data)
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError) as e:
+            print(f"Το {source} δεν διαβάζεται και δεν αντιγράφηκε: {e}")
+            continue
+        if not data.strip():
+            continue
+        target = os.path.join(folder, name)
+        with open(target + ".tmp", "wb", opener=lambda path, flags: os.open(path, flags, mode)) as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(target + ".tmp", target)
+        copied.append(name)
+    return copied
 
 
 def remove_old_copies(folder, newest):
@@ -255,7 +268,7 @@ def make_backup(device):
                 now += timedelta(seconds=1)
             os.rename(temporary, os.path.join(folder, name))
             remove_old_copies(folder, name)
-            calibration = copy_calibration(folder)
+            extra = copy_extra_files(folder)
             os.sync()
         except (BackupError, OSError, sqlite3.Error) as e:
             try:
@@ -266,8 +279,8 @@ def make_backup(device):
                 raise
             raise BackupError(f"Το αντίγραφο δεν γράφτηκε στο USB: {e}")
     print(f"Το αντίγραφο αποθηκεύτηκε στο USB: {FOLDER}/{name} ({size_text(size)})")
-    if calibration:
-        print(f"Μαζί αντιγράφηκε και η βαθμονόμηση: {FOLDER}/calibration.json")
+    if extra:
+        print(f"Στον ίδιο φάκελο αντιγράφηκαν: {', '.join(extra)}")
 
 
 # ---------- Επιλογές ----------
@@ -311,8 +324,9 @@ def setup():
     print(f"""
 Αντίγραφα ασφαλείας σε USB
 
-Κάθε νύχτα η βάση με τις μετρήσεις και η βαθμονόμηση θα αντιγράφονται στο USB που θα
-διαλέξεις, στον φάκελο {FOLDER}. Τα υπόλοιπα αρχεία του USB δεν πειράζονται.""")
+Κάθε νύχτα θα αντιγράφονται στο USB που θα διαλέξεις η βάση με τις μετρήσεις, η βαθμονόμηση
+και το κλειδί του ThingSpeak. Μπαίνουν στον φάκελο {FOLDER} και τα υπόλοιπα αρχεία του
+USB δεν πειράζονται. Το κλειδί δεν είναι κρυπτογραφημένο, οπότε φύλαξε το USB σε ασφαλές μέρος.""")
     while device := choose_usb():
         print(f"\nΓράφω το πρώτο αντίγραφο στο {device['name']}…")
         try:
