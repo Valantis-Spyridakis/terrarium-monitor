@@ -167,11 +167,14 @@
 
   // ---------- Σκηνή ----------
 
+  /** Η λάμπα εμφανίζεται αναμμένη από το ίδιο όριο lux που μετράει και τις ώρες φωτός. Χωρίς πρόσφατη μέτρηση μένει σβηστή. */
+  function lampOn() { const r = reading(metric('lux')); return !r.stale && r.value >= CONFIG.lightOnLux; }
+
   function renderScene() {
     const all = METRICS.map(reading), by = k => reading(metric(k));
     const soil = by('percentage'), co2 = by('co2'), temp = by('temperature'), d = new Date(now());
     Scene.set({
-      lux: by('lux').value, humidity: by('humidity').value, co2: co2.value, temperature: temp.value, soil: soil.value,
+      lamp: lampOn(), humidity: by('humidity').value, co2: co2.value, temperature: temp.value, soil: soil.value,
       dry: soil.stale || soil.dir >= 0 ? 0 : soil.level === 'bad' ? 2 : 1,
       hot: temp.level !== 'good' && temp.dir > 0,
       mood: all.some(r => r.level === 'bad') ? 'worry' : 'open',
@@ -267,7 +270,7 @@
   function describe(id) {
     const v = k => num(reading(metric(k)).value, metric(k).dec);
     const about = {
-      lamp: () => ['Λάμπα', `Είναι λάμπα LED ενυδρείου. Αντικαθιστά το φως του ήλιου, ώστε τα φυτά να κάνουν φωτοσύνθεση. Αυτή τη στιγμή ο αισθητήρας μετρά ${v('lux')} lux.${reading(metric('lux')).judged == null ? '' : ` Το τελευταίο 24ωρο το terrarium είχε φως για ${num(store.latest.light_hours, 1)} ώρες.`}`, link('lux')],
+      lamp: () => ['Λάμπα', `Είναι λάμπα LED ενυδρείου. Αντικαθιστά το φως του ήλιου, ώστε τα φυτά να κάνουν φωτοσύνθεση. ${reading(metric('lux')).stale ? 'Δεν υπάρχει πρόσφατη μέτρηση φωτός, γι’ αυτό εμφανίζεται σβηστή.' : `Ο αισθητήρας μετρά ${v('lux')} lux, οπότε εμφανίζεται ${lampOn() ? 'αναμμένη' : 'σβηστή'}.`}${reading(metric('lux')).judged == null ? '' : ` Το τελευταίο 24ωρο το terrarium είχε φως για ${num(store.latest.light_hours, 1)} ώρες.`}`, link('lux')],
       tsl: () => ['Αισθητήρας φωτός TSL2591', `Βρίσκεται στη σκεπή της λευκής θήκης, που μοιάζει με σπιτάκι, και μετρά την ένταση του φωτός μέσα από το στρογγυλό παράθυρο. Τώρα δείχνει ${v('lux')} lux. Από τις μετρήσεις του υπολογίζονται και οι ώρες φωτός κάθε 24ώρου.`, link('lux')],
       scd30: () => ['Αισθητήρας αέρα SCD30', `Βρίσκεται στο κάτω μέρος της λευκής θήκης, όπου ο αέρας μπαίνει από τις σχισμές. Μετρά το διοξείδιο του άνθρακα (${v('co2')} ppm), τη θερμοκρασία (${v('temperature')} °C) και την υγρασία του αέρα (${v('humidity')}%). Το λαμπάκι δείχνει την κατάσταση του CO2: πράσινο, κίτρινο ή κόκκινο.`, link('co2')],
       probe: () => ['Αισθητήρας εδάφους', `Είναι χωρητικός αισθητήρας. Η μαύρη λάμα του βρίσκεται μέσα στο χώμα και ανιχνεύει πόσο νερό υπάρχει γύρω της. Τώρα η υγρασία του χώματος είναι ${v('percentage')}%. Η τιμή φτάνει στο Raspberry Pi μέσω του Arduino.`, link('percentage')],

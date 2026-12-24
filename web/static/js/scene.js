@@ -11,7 +11,7 @@ const Scene = (() => {
 
   let canvas, ctx, W = 320, cx = 160;
   let layers = null, layersKey = '';
-  let state = { lux: null, humidity: null, co2: null, temperature: null, soil: null, dry: 0, mood: 'open', hour: 12, date: new Date() };
+  let state = { lamp: false, humidity: null, co2: null, temperature: null, soil: null, dry: 0, mood: 'open', hour: 12, date: new Date() };
   let theme = 'day', motion = 'full', timer = null, frame = 0;
   let drops = [], motes = [];
   let onLayout = () => {};
@@ -383,11 +383,9 @@ const Scene = (() => {
 
   // ---------- Σύνθεση ----------
 
-  const lampLevel = () => state.lux == null ? 0 : state.lux < 5 ? 0 : state.lux < 60 ? 0.55 : 1;
-
   function build() {
     const day = Math.round(daylight(state.hour, state.date) * 8) / 8;
-    const lamp = lampLevel(), wetStep = state.soil == null ? -1 : Math.round(state.soil / 4);
+    const lamp = state.lamp, wetStep = state.soil == null ? -1 : Math.round(state.soil / 4);
     const key = [W, day, lamp, wetStep, state.dry, state.date.toDateString()].join('|');
     if (key === layersKey) return;
     layersKey = key;
@@ -401,19 +399,21 @@ const Scene = (() => {
     seedParticles();
   }
 
-  /** Χάρτης φωτισμού: πολλαπλασιάζεται πάνω στη σκηνή. Σκοτεινιάζει τη νύχτα, φωτίζει κάτω από τη λάμπα. */
+  /** Χάρτης φωτισμού: πολλαπλασιάζεται πάνω στη σκηνή. Σκοτεινιάζει τη νύχτα, φωτίζει κάτω από τη λάμπα.
+      Με σβηστή λάμπα το terrarium είναι πιο σκούρο από το δωμάτιο, ώστε η διαφορά να φαίνεται και την ημέρα. */
   function lightMap(day, lamp) {
     const b = new Buf(W, H);
     const levels = ['#626eae', '#7f86b8', '#a8a7c6', '#d4d0cd', '#ffffff'];
     const ambient = day * 4;
+    const glass = Array.from({ length: W }, (_, x) => Math.abs(x - cx) <= HALF ? [back(x), front(x, BASE, 5, 10)] : [H, 0]);   // πάνω και κάτω άκρη του γυαλιού
     const px = b.d;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       let v = ambient;
-      const dx = Math.abs(x - cx);
+      const dx = Math.abs(x - cx), inTank = dx < HALF && y > LID_BACK && y < BASE;
+      if (!lamp && y > glass[x][0] && y <= glass[x][1]) v *= 0.6;
       if (lamp) {
-        const inTank = dx < HALF && y > LID_BACK && y < BASE;
         const fall = inTank ? 1.15 - Math.max(0, y - 80) / 260 : Math.max(0, 0.95 - Math.hypot(Math.max(0, dx - HALF + 14) / 90, Math.max(0, Math.abs(y - 92) - 60) / 60));
-        v = Math.max(v, fall * 4 * lamp);
+        v = Math.max(v, fall * 4);
       }
       // το παράθυρο και η οθόνη έχουν δικό τους φως
       if ((x >= cx - 170 && x < cx - 112 && y >= 16 && y < 100) || (x >= cx + 120 && x < cx + 158 && y >= 68 && y < 91)) v = 4;
@@ -511,14 +511,12 @@ const Scene = (() => {
     ctx.globalCompositeOperation = 'source-over';
 
     if (layers.lamp) {
-      dot(cx - 88, 38, layers.lamp === 1 ? '#ffffff' : '#dfe9ff', 176, 2);
+      dot(cx - 88, 38, '#ffffff', 176, 2);
       for (let x = cx - 88; x < cx + 88; x += 8) dot(x, 40, '#dff2ff', 4, 1);
-      if (layers.lamp === 1) {   // ακτίνες
-        ctx.fillStyle = 'rgba(255,255,235,0.10)';
-        for (let i = 0; i < 5; i++) {
-          const x = cx - 78 + i * 36 + (moving ? Math.round(Math.sin(frame * 0.03 + i) * 2) : 0);
-          for (let y = 64; y < 124; y += 2) ctx.fillRect(x - ((y - 64) >> 3), y, 9 + ((y - 64) >> 2), 2);
-        }
+      ctx.fillStyle = 'rgba(255,255,235,0.10)';   // ακτίνες
+      for (let i = 0; i < 5; i++) {
+        const x = cx - 78 + i * 36 + (moving ? Math.round(Math.sin(frame * 0.03 + i) * 2) : 0);
+        for (let y = 64; y < 124; y += 2) ctx.fillRect(x - ((y - 64) >> 3), y, 9 + ((y - 64) >> 2), 2);
       }
     } else if (layers.day < 0.3) {   // πυγολαμπίδες
       for (let i = 0; i < 7; i++) {
