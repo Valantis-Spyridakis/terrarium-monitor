@@ -1,0 +1,7 @@
+[Unit]
+Description=Terrarium: back up the database to the USB drive
+
+[Service]
+Type=oneshot
+TimeoutStartSec=15min
+ExecStart=@DIR@/.venv/bin/python @DIR@/scripts/backup.py now

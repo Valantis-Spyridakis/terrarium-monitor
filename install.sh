@@ -68,6 +68,14 @@ else
 fi
 echo "   Μέτρηση κάθε $READ_EVERY"
 
+echo "==> Αντίγραφα ασφαλείας σε USB (προαιρετικό)"
+if [[ -s "$DIR/backup.json" ]]; then
+  echo "   Υπάρχει ήδη ρύθμιση."
+elif [[ -t 0 ]]; then
+  sudo "$DIR/.venv/bin/python" "$DIR/scripts/backup.py" setup \
+    || echo "   Η ρύθμιση των αντιγράφων δεν ολοκληρώθηκε. Η υπόλοιπη εγκατάσταση είναι εντάξει."
+fi
+
 IP="$(hostname -I | awk '{print $1}')"
 echo
 echo "Έτοιμο! Το site: http://$IP:5000"

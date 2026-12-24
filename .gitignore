@@ -230,3 +230,6 @@ thingspeak.key
 
 # Sensor calibration (stays on the Pi)
 calibration.json
+
+# USB backup settings (stay on the Pi)
+backup.json
