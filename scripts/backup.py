@@ -24,6 +24,8 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from terminal import ask, confirm
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.environ.get("TERRARIUM_DB", os.path.join(BASE_DIR, "database", "terrarium.db"))
 
@@ -65,10 +67,6 @@ def run(*command):
     if result.returncode:
         raise BackupError(f"Η εντολή {command[0]} απέτυχε: {result.stderr.strip()}")
     return result.stdout
-
-
-def confirm(question):
-    return input(f"{question} Γράψε ναι ή όχι: ").strip().lower() in ("ναι", "ναί", "ν", "nai", "yes", "y")
 
 
 def size_text(size):
@@ -356,7 +354,7 @@ def choose_usb(text=FOR_BACKUPS, search=wait_for_usb):
             print("\n" + text["none"])
             if not confirm(text["connect"]):
                 return None
-            input("Σύνδεσε το USB στο Raspberry Pi και πάτα Enter. ")
+            ask("Σύνδεσε το USB στο Raspberry Pi και πάτα Enter. ")
             just_connected = True
             continue
         just_connected = False
@@ -365,7 +363,7 @@ def choose_usb(text=FOR_BACKUPS, search=wait_for_usb):
         for number, device in enumerate(usable, 1):
             print(f"  {number}. {device['name']} ({device['path']})")
         print(f"  0. {text['zero']}")
-        answer = input("Γράψε τον αριθμό, ή πάτα Enter για νέα αναζήτηση: ").strip()
+        answer = ask("Γράψε τον αριθμό, ή πάτα Enter για νέα αναζήτηση: ").strip()
         if answer == "0":
             return None
         if answer.isdecimal() and int(answer) <= len(usable):
@@ -480,7 +478,7 @@ def main():
         for number, name in enumerate(names, 1):
             print(f"  {number}. {ACTIONS[name][0]}")
         print("  0. Έξοδος")
-        answer = input("Επιλογή: ").strip()
+        answer = ask("Επιλογή: ").strip()
         if answer == "0":
             return
         if answer.isdecimal() and int(answer) <= len(names):

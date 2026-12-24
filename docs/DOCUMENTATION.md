@@ -301,6 +301,7 @@ terrarium-monitor/
 │   ├── restore.py              Επαναφορά μετρήσεων και ρυθμίσεων από το USB
 │   ├── build_public.py         Φτιάχνει τη δημόσια έκδοση του site (δεν τρέχει στο Pi)
 │   ├── set_code.py             Ορίζει τον κωδικό της Διαχείρισης
+│   ├── terminal.py             Οι ερωτήσεις των scripts στο τερματικό
 │   ├── manage.py               Οι εργασίες της Διαχείρισης που χρειάζονται δικαιώματα διαχειριστή
 │   ├── install_units.sh        Γράφει τις υπηρεσίες systemd (το καλεί το install.sh)
 │   └── auto_update.sh          Ενημέρωση από το GitHub

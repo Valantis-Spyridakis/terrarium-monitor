@@ -17,6 +17,7 @@ import sys
 import time
 from datetime import datetime
 
+import terminal
 from read_sensors import (CALIBRATION_FILE, find_arduino_port, load_calibration, lock_sensors,
                           read_soil_lines)
 
@@ -54,7 +55,7 @@ def send(**message):
 
 def ask(kind, question, prompt):
     if not WEB:
-        return input(prompt)
+        return terminal.ask(prompt)
     send(ask=kind, text=question.strip())
     return input()
 
@@ -69,8 +70,9 @@ def wait_ready(text="", prompt="Πάτα Enter όταν είναι έτοιμο.
 
 
 def confirm(question):
-    answer = ask("confirm", question, f"{question} Γράψε ναι ή όχι: ")
-    return answer.strip().lower() in ("ναι", "ναί", "ν", "nai", "yes", "y")
+    if not WEB:
+        return terminal.confirm(question)
+    return ask("confirm", question, "").strip().lower() in terminal.YES
 
 
 def progress(seconds, text):
@@ -325,7 +327,7 @@ def main():
         for number, name in enumerate(names, 1):
             print(f"  {number}. {ACTIONS[name][0]}")
         print("  0. Έξοδος")
-        answer = input("Επιλογή: ").strip()
+        answer = terminal.ask("Επιλογή: ").strip()
         if answer == "0":
             return
         if answer.isdigit() and int(answer) <= len(names):
