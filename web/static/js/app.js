@@ -3,7 +3,6 @@
    Κάθε λεπτό ζητάει μόνο το μικρό /api/latest. Τα υπόλοιπα φορτώνουν όταν μπει νέα μέτρηση ή ανοίξει η σελίδα τους. */
 (() => {
   const CONFIG = JSON.parse(document.getElementById('config').textContent);
-  const { HOUR, DAY } = Charts;
   const $ = id => document.getElementById(id);
 
   /** Φτιάχνει στοιχείο HTML. Τα κείμενα μπαίνουν πάντα ως κείμενο, ποτέ ως HTML. */
@@ -56,6 +55,7 @@
   const pad = n => String(n).padStart(2, '0');
   const parse = ts => { const [y, mo, d, hh, mm, ss] = ts.split(/[- :]/).map(Number); return new Date(y, mo - 1, d, hh || 0, mm || 0, ss || 0).getTime(); };
   const stamp = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+  const field = t => stamp(t).slice(0, 16).replace(' ', 'T');   // η μορφή που θέλουν τα πεδία ημερομηνίας
   const DAYS = ['Κυρ', 'Δευ', 'Τρί', 'Τετ', 'Πέμ', 'Παρ', 'Σάβ'];
   const MONTHS = ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μαΐ', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'];
   const time = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -293,7 +293,7 @@
 
   // ---------- Γραφήματα ----------
 
-  const view = { hours: 24, from: null, to: null, ghost: false };
+  const view = { hours: 24, from: null, to: null, ghost: false, failed: false };
   const charts = {};
   let loadId = 0;
 
@@ -339,6 +339,7 @@
 
   async function loadCharts() {
     const id = ++loadId;
+    view.failed = false;
     $('charts').classList.add('loading');
     try {
       const data = await api('history?' + rangeQuery());
@@ -359,19 +360,24 @@
         fillTable(m);
       });
       view.shownFrom = from; view.shownTo = to;
-      $('from').value = stamp(from).slice(0, 16).replace(' ', 'T');
-      $('to').value = stamp(to).slice(0, 16).replace(' ', 'T');
+      $('from').value = field(from); $('to').value = field(to); limitTo();
       const b = data.range.bucket;
       $('info').textContent = `${when(from)} έως ${when(to)}` + (b * 1000 > 1.5 * interval() ? `. Κάθε σημείο είναι ο μέσος όρος ${genitive(span(b * 1000))}` : '')
         + (view.ghost && before ? '. Οι τελείες δείχνουν το αμέσως προηγούμενο διάστημα.' : '');
       trouble('');
     } catch (e) {
       console.error(e);
-      if (id === loadId) trouble('Το Raspberry Pi δεν απαντά. Εμφανίζονται τα τελευταία διαθέσιμα δεδομένα και γίνεται νέα προσπάθεια κάθε λεπτό.');
+      if (id === loadId) {
+        view.failed = true;   // το loadPage() ξαναζητάει το ίδιο διάστημα
+        trouble('Το Raspberry Pi δεν απαντά. Εμφανίζονται τα τελευταία διαθέσιμα δεδομένα και γίνεται νέα προσπάθεια κάθε λεπτό.');
+      }
     } finally {
       if (id === loadId) $('charts').classList.remove('loading');
     }
   }
+
+  /** Το «έως» πρέπει να είναι τουλάχιστον ένα λεπτό μετά το «Από». Το μήνυμα το βγάζει ο browser. */
+  function limitTo() { $('to').min = field(+new Date($('from').value) + 6e4); }
 
   function markPreset() {
     document.querySelectorAll('#presets .btn').forEach(b => b.setAttribute('aria-pressed', !view.from && +b.dataset.h === view.hours));
@@ -399,7 +405,7 @@
   let heatKey = 'temperature';
   const STEPS = 7;
   async function loadHeat() {
-    try { store.hourly = await api('hourly?days=14'); renderHeat(); } catch (e) { console.error(e); }
+    try { store.hourly = await api('hourly?days=14'); renderHeat(); } catch (e) { console.error(e); done.heat = null; }
   }
   function renderHeat() {
     if (!store.hourly) return;
@@ -420,7 +426,7 @@
     });
     $('heat').replaceChildren(h('table', {},
       h('caption', { class: 'sr' }, `${m.plain}: μέσος όρος ανά ώρα, τελευταίες 14 ημέρες`),
-      h('thead', {}, h('tr', {}, h('th', {}), Array.from({ length: 24 }, (_, i) => h('th', { scope: 'col' }, i % 3 ? h('span', { class: 'sr' }, pad(i)) : pad(i))))),
+      h('thead', {}, h('tr', {}, h('th', {}, h('span', { class: 'sr' }, 'Ημέρα')), Array.from({ length: 24 }, (_, i) => h('th', { scope: 'col' }, i % 3 ? h('span', { class: 'sr' }, pad(i)) : pad(i))))),
       h('tbody', {}, body)));
     $('heat-legend').replaceChildren(...(values.length ? [h('span', {}, num(lo, m.dec)), h('span', { class: 'ramp' }, Array.from({ length: STEPS }, (_, i) => h('i', { style: tone(i) }))), h('span', {}, withUnit(num(hi, m.dec), m.unit)), out] : ['Δεν υπάρχουν μετρήσεις για τις τελευταίες 14 ημέρες.']));
     document.querySelectorAll('#heat-pick .btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === heatKey));
@@ -531,7 +537,7 @@
   }
 
   async function loadSummary() {
-    try { store.summary = await api('summary'); renderSummary(); } catch (e) { console.error(e); }
+    try { store.summary = await api('summary'); renderSummary(); } catch (e) { console.error(e); done.summary = null; }
   }
 
   // ---------- Σύστημα ----------
@@ -648,7 +654,7 @@
   async function loadPage() {
     if (!store.latest) return;
     if (page === 'grafimata') {
-      if (!view.shownFrom || (!view.from && fresh('charts', () => true))) { done.charts = version(store.latest); loadCharts(); }
+      if (!view.shownFrom || view.failed || (!view.from && fresh('charts', () => true))) { done.charts = version(store.latest); loadCharts(); }
       fresh('heat', loadHeat);
     }
     if (page === 'arxiki') {
@@ -700,6 +706,7 @@
   $('presets').addEventListener('click', e => { if (e.target.dataset.h !== undefined) setPreset(+e.target.dataset.h); });
   document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => act(b.dataset.act)));
   $('ghost').addEventListener('click', () => { view.ghost = !view.ghost; $('ghost').setAttribute('aria-pressed', view.ghost); loadCharts(); });
+  $('from').addEventListener('input', limitTo);
   $('custom').addEventListener('submit', e => { e.preventDefault(); setRange(+new Date($('from').value), +new Date($('to').value)); });
   window.addEventListener('hashchange', route);
   window.addEventListener('resize', renderSparks);

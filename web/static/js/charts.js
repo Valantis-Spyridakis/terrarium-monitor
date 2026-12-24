@@ -206,7 +206,7 @@ const Charts = (() => {
 
     overlay() {
       if (!this.base) return;
-      const g = this.ctx, { left, top, cols, rows, C, dpr, x } = this.geo;
+      const g = this.ctx, { left, top, rows, C, dpr, x } = this.geo;
       g.clearRect(0, 0, this.canvas.width, this.canvas.height);
       g.drawImage(this.base, 0, 0);
       if (this.drag) {
@@ -285,5 +285,5 @@ const Charts = (() => {
     0, 0, cols * Math.round(3 * dpr), rows * Math.round(3 * dpr));
   }
 
-  return { Chart, spark, nearest, css, DAY, HOUR };
+  return { Chart, spark };
 })();

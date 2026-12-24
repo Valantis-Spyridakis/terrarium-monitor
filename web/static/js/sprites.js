@@ -356,7 +356,7 @@ const Sprites = (() => {
   };
   function frog(eyes = 'open') {
     const set = EYES[eyes], count = {};
-    const rows = FROG_BODY.map((row, j) => {
+    const rows = FROG_BODY.map(row => {
       count.i = 0;
       return row.replace(/[123]/g, d => { const s = set[d]; return s[count.i++ % s.length]; });
     });
@@ -384,7 +384,7 @@ const Sprites = (() => {
   // Παλέτες: υγιές φυτό, και πώς ξεθωριάζει όταν ξεραίνεται το χώμα
   const wilt = (hex, dry) => dry ? mix(hex, '#a8843c', dry * 0.27) : hex;
 
-  /** Φυτώνια: πλατιά φύλλα ανά ζεύγη, με λεπτές φλέβες. stems: βλαστοί [x0, y0, x1, y1] από πίσω προς τα μπροστά. */
+  /** Φιτόνια: πλατιά φύλλα ανά ζεύγη, με λεπτές φλέβες. stems: βλαστοί [x0, y0, x1, y1] από πίσω προς τα μπροστά. */
   function fittonia(w, h, seed, stems, colors, dry) {
     const b = new Buf(w, h), R = rng(seed), [ink, rim, dark, light, vein, stem] = colors.map(c => wilt(c, dry));
     const one = (x, y, a, l, wid) => leaf(b, x, y, a, l, wid, (u, v, top, edge) => {
