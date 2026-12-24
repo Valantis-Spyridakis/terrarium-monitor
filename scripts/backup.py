@@ -45,6 +45,7 @@ EXTRA_FILES = {
 }
 
 KEEP_DAYS = 30                           # από τις παλιότερες ημέρες μένει ένα αντίγραφο ανά μήνα
+KEEP_ALWAYS = 3                          # τα πιο πρόσφατα, που δεν σβήνονται ούτε όταν γεμίσει το USB
 USB_WAIT = 15                            # δευτερόλεπτα που περιμένει να εμφανιστεί το USB
 
 FILESYSTEMS = {"vfat": "FAT", "exfat": "exFAT", "ntfs": "NTFS", "ext2": "ext2", "ext3": "ext3", "ext4": "ext4"}
@@ -244,6 +245,30 @@ def remove_old_copies(folder, newest):
             os.remove(path)
 
 
+def make_room(folder, size):
+    """Αν δεν χωράει ένα αντίγραφο αυτού του μεγέθους, σβήνει τα πιο παλιά ώσπου να χωρέσει.
+
+    Δεν σβήνει ποτέ άλλα αρχεία του USB, τα KEEP_ALWAYS πιο πρόσφατα αντίγραφα ή όσα είναι
+    μεγαλύτερα από το καινούριο (δες remove_old_copies). Αν ούτε έτσι χωράει, δεν σβήνει τίποτα.
+    """
+    needed = size + 1_000_000      # λίγος χώρος και για τα υπόλοιπα αρχεία
+    missing = needed - shutil.disk_usage(folder).free
+    if missing <= 0:
+        return
+    old, freed = [], 0
+    for name in sorted(filter(COPY_NAME.fullmatch, os.listdir(folder)))[:-KEEP_ALWAYS]:
+        path = os.path.join(folder, name)
+        if freed < missing and os.path.getsize(path) <= size:
+            old.append(path)
+            freed += os.path.getsize(path)
+    if freed < missing:
+        raise BackupError(f"Δεν χωράει το αντίγραφο ({size_text(size)}) στο USB, ούτε αν σβηστούν παλιά αντίγραφα. "
+                          "Σβήσε άλλα αρχεία από το USB ή διάλεξε μεγαλύτερο.")
+    for path in old:
+        os.remove(path)
+    print(f"Το USB γέμισε και σβήστηκαν τα πιο παλιά αντίγραφα: {', '.join(map(os.path.basename, old))}")
+
+
 def make_backup(device):
     """Γράφει ένα νέο αντίγραφο στο USB και μετά σβήνει όσα παλιά δεν χρειάζονται."""
     if not os.path.exists(DB_PATH):
@@ -259,8 +284,7 @@ def make_backup(device):
             if os.path.exists(temporary):      # έμεινε από προσπάθεια που διακόπηκε
                 os.remove(temporary)
             size = os.path.getsize(DB_PATH)
-            if shutil.disk_usage(folder).free < size + 1_000_000:
-                raise BackupError(f"Δεν χωράει το αντίγραφο ({size_text(size)}) στο USB. Ελευθέρωσε χώρο.")
+            make_room(folder, size)
             copy_database(temporary)
 
             now = datetime.now()
