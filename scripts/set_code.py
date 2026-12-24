@@ -16,14 +16,15 @@ import admin  # noqa: E402
 
 
 def set_code():
-    print(f"Ο κωδικός πρέπει να έχει τουλάχιστον {admin.MIN_CODE} χαρακτήρες. Όσο γράφεις δεν εμφανίζεται τίποτα.")
+    print(f"Ο κωδικός πρέπει να έχει τουλάχιστον {admin.MIN_CODE} χαρακτήρες, όχι μόνο αριθμούς, π.χ. τρεις άσχετες λέξεις.\n"
+          "Μη βάλεις κωδικό που χρησιμοποιείς αλλού. Όσο γράφεις δεν εμφανίζεται τίποτα.")
     while True:
         code = getpass.getpass("Νέος κωδικός για τη Διαχείριση (ή Enter για παράλειψη): ").strip()
         if not code:
             print("Δεν άλλαξε τίποτα.")
             return
-        if len(code) < admin.MIN_CODE:
-            print(f"Είναι πολύ μικρός. Χρειάζονται τουλάχιστον {admin.MIN_CODE} χαρακτήρες.")
+        if problem := admin.weakness(code):
+            print(problem)
         elif getpass.getpass("Γράψε τον ξανά: ").strip() != code:
             print("Οι δύο κωδικοί δεν είναι ίδιοι. Δοκίμασε ξανά.")
         else:

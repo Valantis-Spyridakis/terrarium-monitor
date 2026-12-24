@@ -77,7 +77,7 @@ def size_text(size):
 
 
 def give_to_user(path):
-    """Ό,τι γράφεται στο Pi ανήκει στον χρήστη του project και όχι στον root."""
+    """Ό,τι γράφεται στο Pi ανήκει στον χρήστη του project και όχι στον root. Δέχεται και ανοιχτό αρχείο (fileno)."""
     owner = os.stat(BASE_DIR)
     os.chown(path, owner.st_uid, owner.st_gid)
 
@@ -85,12 +85,15 @@ def give_to_user(path):
 def write_file(path, data, mode, on_pi=False):
     """Γράφει ένα αρχείο χωρίς να το αφήσει μισογραμμένο αν κοπεί το ρεύμα."""
     temporary = path + ".tmp"
-    with open(temporary, "wb", opener=lambda p, flags: os.open(p, flags, mode)) as fh:
+    if os.path.lexists(temporary):      # έμεινε από προσπάθεια που διακόπηκε
+        os.remove(temporary)
+    # O_EXCL: μόνο νέο αρχείο. Αλλιώς ένας σύνδεσμος με αυτό το όνομα θα έστελνε τον root να γράψει αλλού.
+    with open(temporary, "wb", opener=lambda p, flags: os.open(p, flags | os.O_EXCL, mode)) as fh:
         fh.write(data)
         fh.flush()
         os.fsync(fh.fileno())
-    if on_pi:
-        give_to_user(temporary)
+        if on_pi:
+            give_to_user(fh.fileno())
     os.replace(temporary, path)
 
 
