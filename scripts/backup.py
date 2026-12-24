@@ -76,6 +76,37 @@ def size_text(size):
     return f"{value:.0f} {unit}" if value >= 10 else f"{value:.1f} {unit}".replace(".", ",")
 
 
+def give_to_user(path):
+    """Ό,τι γράφεται στο Pi ανήκει στον χρήστη του project και όχι στον root."""
+    owner = os.stat(BASE_DIR)
+    os.chown(path, owner.st_uid, owner.st_gid)
+
+
+def write_file(path, data, mode, on_pi=False):
+    """Γράφει ένα αρχείο χωρίς να το αφήσει μισογραμμένο αν κοπεί το ρεύμα."""
+    temporary = path + ".tmp"
+    with open(temporary, "wb", opener=lambda p, flags: os.open(p, flags, mode)) as fh:
+        fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())
+    if on_pi:
+        give_to_user(temporary)
+    os.replace(temporary, path)
+
+
+_lock = None
+
+
+def only_one():
+    """Δεν αφήνει δύο προγράμματα να χρησιμοποιούν USB μαζί. Λύνεται μόνο του όταν τελειώσει το πρόγραμμα."""
+    global _lock
+    _lock = open(__file__)
+    try:
+        fcntl.flock(_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise BackupError("Το πρόγραμμα των αντιγράφων τρέχει ήδη. Δοκίμασε ξανά σε λίγο.")
+
+
 # ---------- Ρύθμιση ----------
 
 def load_config():
@@ -90,15 +121,7 @@ def load_config():
 
 
 def save_config(config):
-    """Γράφει το backup.json χωρίς να αφήσει μισογραμμένο αρχείο αν κοπεί το ρεύμα."""
-    temporary = CONFIG_FILE + ".tmp"
-    with open(temporary, "w") as fh:
-        json.dump(config, fh, indent=2, ensure_ascii=False)
-        fh.flush()
-        os.fsync(fh.fileno())
-    owner = os.stat(BASE_DIR)      # το αρχείο ανήκει στον χρήστη του project και όχι στον root
-    os.chown(temporary, owner.st_uid, owner.st_gid)
-    os.replace(temporary, CONFIG_FILE)
+    write_file(CONFIG_FILE, json.dumps(config, indent=2, ensure_ascii=False).encode(), 0o644, on_pi=True)
 
 
 # ---------- Συσκευές USB ----------
@@ -142,22 +165,22 @@ def find_usb():
     return usable, unusable
 
 
-def wait_for_usb(uuid=None):
+def wait_for_usb(uuid=None, wait=USB_WAIT):
     """Όπως το find_usb, αλλά περιμένει λίγο να εμφανιστεί το USB με αυτό το uuid, ή οποιοδήποτε.
 
     Μόλις συνδεθεί ένα USB, η διαμόρφωσή του αναγνωρίζεται λίγα δευτερόλεπτα αργότερα.
     """
-    deadline = time.monotonic() + USB_WAIT
+    deadline = time.monotonic() + wait
     while True:
         usable, unusable = find_usb()
-        if any(uuid in (None, device["uuid"]) for device in usable) or time.monotonic() > deadline:
+        if any(uuid in (None, device["uuid"]) for device in usable) or time.monotonic() >= deadline:
             return usable, unusable
         time.sleep(1)
 
 
 @contextmanager
-def mounted(device):
-    """Δίνει τον φάκελο όπου φαίνονται τα αρχεία του USB.
+def mounted(device, *options):
+    """Δίνει τον φάκελο όπου φαίνονται τα αρχεία του USB. Με "ro" το συνδέει μόνο για ανάγνωση.
 
     Αν το έχει ήδη συνδέσει η επιφάνεια εργασίας, χρησιμοποιεί εκείνον τον φάκελο. Αλλιώς το
     συνδέει μόνο για όσο χρειάζεται, οπότε μετά το USB μπορεί να αφαιρεθεί με ασφάλεια.
@@ -170,7 +193,7 @@ def mounted(device):
         os.makedirs(MOUNT_POINT, exist_ok=True)
         # Στα NTFS γράφει το ntfs-3g ή ο οδηγός ntfs3 του πυρήνα, που πρέπει να ζητηθεί με το όνομά του
         driver = ["-t", "ntfs3"] if device["fstype"] == "ntfs" and not shutil.which("mount.ntfs") else []
-        run("mount", *driver, "-o", "nosuid,nodev,noexec", device["path"], MOUNT_POINT)
+        run("mount", *driver, "-o", ",".join(("nosuid", "nodev", "noexec", *options)), device["path"], MOUNT_POINT)
     try:
         yield MOUNT_POINT
     finally:
@@ -218,12 +241,7 @@ def copy_extra_files(folder):
             continue
         if not data.strip():
             continue
-        target = os.path.join(folder, name)
-        with open(target + ".tmp", "wb", opener=lambda path, flags: os.open(path, flags, mode)) as fh:
-            fh.write(data)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(target + ".tmp", target)
+        write_file(os.path.join(folder, name), data, mode)
         copied.append(name)
     return copied
 
@@ -311,30 +329,39 @@ def make_backup(device):
 
 # ---------- Επιλογές ----------
 
-def choose_usb():
-    """Ρωτάει σε ποιο USB θα γράφονται τα αντίγραφα. Επιστρέφει None αν ο χρήστης δεν θέλει κανένα."""
+FOR_BACKUPS = {
+    "which": "Σε ποιο USB να αποθηκεύονται τα αντίγραφα;",
+    "none": "Δεν βρέθηκε USB για αντίγραφα ασφαλείας.",
+    "connect": "Θέλεις να συνδέσεις ένα USB τώρα, για να ρυθμιστούν;",
+    "unusable": "Αλλιώς χρειάζεται format ως FAT32 ή exFAT σε υπολογιστή, που σβήνει όλα τα αρχεία του.",
+    "zero": "Κανένα, έξοδος",
+}
+
+
+def choose_usb(text=FOR_BACKUPS, search=wait_for_usb):
+    """Ρωτάει ποιο USB θα χρησιμοποιηθεί. Επιστρέφει None αν ο χρήστης δεν θέλει κανένα."""
     just_connected = False
     while True:
-        usable, unusable = find_usb()
+        usable, unusable = search(wait=0)
         if not usable and (just_connected or unusable):
             print("Ψάχνω για το USB…")
-            usable, unusable = wait_for_usb()
+            usable, unusable = search(wait=USB_WAIT)
         for name in unusable:
             print(f"\nΔεν αναγνωρίστηκε η διαμόρφωση του {name}. Αν το σύνδεσες μόλις τώρα, κάνε νέα αναζήτηση. "
-                  "Αλλιώς χρειάζεται format ως FAT32 ή exFAT σε υπολογιστή, που σβήνει όλα τα αρχεία του.")
+                  + text["unusable"])
         if not usable:
-            print("\nΔεν βρέθηκε USB για αντίγραφα ασφαλείας.")
-            if not confirm("Θέλεις να συνδέσεις ένα USB τώρα, για να ρυθμιστούν;"):
+            print("\n" + text["none"])
+            if not confirm(text["connect"]):
                 return None
             input("Σύνδεσε το USB στο Raspberry Pi και πάτα Enter. ")
             just_connected = True
             continue
         just_connected = False
 
-        print("\nΣε ποιο USB να αποθηκεύονται τα αντίγραφα;")
+        print("\n" + text["which"])
         for number, device in enumerate(usable, 1):
             print(f"  {number}. {device['name']} ({device['path']})")
-        print("  0. Κανένα, έξοδος")
+        print(f"  0. {text['zero']}")
         answer = input("Γράψε τον αριθμό, ή πάτα Enter για νέα αναζήτηση: ").strip()
         if answer == "0":
             return None
@@ -356,12 +383,16 @@ def start_using(device):
     run("systemctl", "enable", "--now", TIMER)
 
 
-def use(uuid):
-    check_installed()
+def connected(uuid):
     device = next((usb for usb in find_usb()[0] if usb["uuid"] == uuid), None)
     if not device:
         raise BackupError("Αυτό το USB δεν είναι πια συνδεδεμένο. Κάνε νέα αναζήτηση.")
-    start_using(device)
+    return device
+
+
+def use(uuid):
+    check_installed()
+    start_using(connected(uuid))
 
 
 def setup():
@@ -434,12 +465,7 @@ def main():
         sys.exit(f"Άγνωστη επιλογή «{choice}». Διάλεξε: {', '.join(ACTIONS)}")
     if os.geteuid() != 0:
         sys.exit(f"Χρειάζονται δικαιώματα διαχειριστή. Τρέξε: {COMMAND}{' ' + choice if choice else ''}")
-
-    lock = open(__file__)      # η δέσμευση λύνεται μόνη της όταν τελειώσει το πρόγραμμα
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        sys.exit("Το πρόγραμμα των αντιγράφων τρέχει ήδη. Δοκίμασε ξανά σε λίγο.")
+    only_one()
 
     if uuid:
         return use(uuid)

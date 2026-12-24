@@ -47,6 +47,15 @@ python3 -m venv "$DIR/.venv"
 echo "==> 5/6 Βάση δεδομένων"
 "$DIR/.venv/bin/python" "$DIR/scripts/setup_db.py"
 
+# Μόνο σε νέα εγκατάσταση, όσο η βάση δεν έχει καμία μέτρηση. Αργότερα γίνεται από τη Διαχείριση του site.
+MEASURED="$(sqlite3 "$DIR/database/terrarium.db" "SELECT EXISTS (SELECT 1 FROM scd30_readings)
+  OR EXISTS (SELECT 1 FROM tsl2591_readings) OR EXISTS (SELECT 1 FROM soil_moisture_readings)" || true)"
+if [[ -t 0 && "$MEASURED" == 0 ]]; then
+  echo "==> Παλιές μετρήσεις από USB (προαιρετικό)"
+  sudo "$DIR/.venv/bin/python" "$DIR/scripts/restore.py" \
+    || echo "   Η επαναφορά δεν ολοκληρώθηκε. Μπορεί να γίνει αργότερα από τη Διαχείριση του site."
+fi
+
 echo "==> ThingSpeak (προαιρετικό)"
 KEY_FILE="$DIR/thingspeak.key"
 if [[ -s "$KEY_FILE" ]]; then
