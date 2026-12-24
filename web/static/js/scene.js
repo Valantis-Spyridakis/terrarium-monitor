@@ -242,35 +242,53 @@ const Scene = (() => {
     mossMound(b, cx + 1, x => 119 + Math.abs(x - cx - 1) * 0.6, 8, 3, 90, state.dry);
   }
 
-  /** Αισθητήρας εδάφους (capacitive), μπηγμένος στο χώμα ως τη λευκή γραμμή του: η κεφαλή με τον σύνδεσμο
-      προεξέχει, και η λάμα με τη μύτη φαίνεται μέσα στο χώμα από το μπροστινό τζάμι. */
+  /** Αισθητήρας εδάφους, όπως είναι ο DFRobot Capacitive v1.0: μαύρη πλακέτα με κρεμ σύνδεσμο και τσιπάκι πάνω,
+      εγκοπές στα πλάγια, λευκή γραμμή, κάθετα γράμματα, το ρομποτάκι και μύτη. Μπαίνει στο χώμα λίγο κάτω από
+      τη γραμμή, και η λάμα φαίνεται από το μπροστινό τζάμι. */
   function drawProbe(b) {
-    const x = cx + 53, ground = Math.round(groundFront(cx + 58)), R = rng(23);
-    b.curve(x + 5, ground - 9, x + 7, 112, x + 2, 101, '#2c2430'); b.curve(x + 4, ground - 9, x + 6, 112, x + 1, 101, '#a83a34');
-    const probe = [
-      '...kkkkk...',
-      '..kwwwwwk..',
-      '..kwwwwwk..',
-      'ooooooooooo',
-      'odddddddddo',
-      'odccddsdsdo',
-      'odccddddddo',
-      'oddddsdsddo',
-      'odddddddddo',
+    const x = cx + 53, ground = Math.round(groundFront(cx + 58)), y = ground - 11;
+    b.curve(x + 2, 101, x + 7, 108, x + 6, y - 5, '#1c1c20'); b.curve(x + 3, 101, x + 8, 108, x + 7, y - 5, '#33343c');
+    b.curve(x + 6, y - 5, x + 5, y - 3, x + 5, y - 1, '#8d9096'); b.curve(x + 6, y - 5, x + 6, y - 3, x + 6, y - 1, '#d8463c'); b.curve(x + 7, y - 5, x + 7, y - 3, x + 7, y - 1, '#3b5fd0');
+    b.stamp([
+      'ooooCCCCCoo',
+      'odddCgCgCdo',
+      'odbdCCCCCdo',
+      'odbdpdpdpdo',
+      'oddbdddbddo',
+      'odpccccpddo',
+      'odpccccpddo',
+      'odpccccpddo',
+      '.oddddddpo.',
+      '.odbpdpbdo.',
       '.odddddddo.',
-      '.odddddddo.',
       'odddddddddo',
-      'owwwwwwwwwo',
-      'odgdgdgdgdo',
-      ...Array(8).fill('odgdgdgdgdo'),
-      '.odgdgdgdo.',
-      '..odgdgdo..',
-      '...odgdo...',
+      'odwwwwwwwdo',
+      'odddddddddo',
+      'odtdddwdtdo',
+      'odtdddmdtdo',
+      'odtdwdwdtdo',
+      'odtdmdwdtdo',
+      'odtdwdmdtdo',
+      'odtdwdddtdo',
+      'odtdmdwdtdo',
+      'odtdddmdtdo',
+      'odtdwdwdtdo',
+      'odtdmdddtdo',
+      'odtdddddtdo',
+      'odtddddwtdo',
+      'odtdwwwdtdo',
+      'odtwdwwdtdo',
+      'odtwdwwwtdo',
+      'odtwdwwdtdo',
+      'odtdwwwdtdo',
+      'odtddddwtdo',
+      '.oddtttddo.',
+      '..odddddo..',
+      '...odddo...',
       '....odo....',
-      '.....o.....'];
-    b.stamp(probe, { k: '#8d8f88', w: '#f4f4ee', o: '#79859a', d: '#262b36', c: '#0f1116', s: '#c9ccc4', g: '#e3b94c' }, x, ground - 9);
-    // λίγο χώμα κολλημένο πάνω στη λάμα
-    for (let y = ground + 5; y < ground + 20; y++) for (let i = 0; i < 11; i++) if (b.has(x + i, y) && R() < (i < 1 || i > 9 ? 0.12 : 0.06)) b.set(x + i, y, '#32241c');
+      '.....o.....'], { o: '#7c838e', d: '#14161b', t: '#343842', C: '#f1e7c6', g: '#a39d86', p: '#d5d8dc', c: '#565a63', b: '#b57a4e', w: '#ffffff', m: '#9aa0ab' }, x, y);
+    // λίγο χώμα μπροστά, εκεί που μπαίνει
+    [[0, 3], [0, 4], [1, 4], [0, 5], [1, 5], [2, 5], [10, 3], [9, 4], [10, 4], [8, 5], [9, 5], [10, 5]].forEach(([i, k]) => b.set(x + i, ground + k, k < 5 ? '#6b4f3a' : '#4a3629'));
   }
 
   function blend(dst, src) {
@@ -282,8 +300,7 @@ const Scene = (() => {
       κάτω ο SCD30 με τις σχισμές, στη σκεπή ο TSL2591 με το στρογγυλό παράθυρο προς τα πάνω. */
   function drawSensors(b) {
     const cable = (x0, y0, qx, qy, x1, y1, c, hi) => { b.curve(x0, y0, qx, qy, x1, y1, c); if (hi) b.curve(x0 + 1, y0, qx + 1, qy, x1 + 1, y1, hi); };
-    cable(cx + 22, 60, cx + 78, 80, cx + 56, 108, '#2c2430', null);
-    cable(cx + 21, 60, cx + 76, 80, cx + 55, 108, '#a83a34', null);
+    cable(cx + 21, 60, cx + 76, 80, cx + 55, 101, '#1c1c20', '#33343c');
     cable(cx + 6, 60, cx - 12, 76, cx + 5, 92, '#1c1c20', '#33343c');
     cable(cx + 15, 60, cx + 4, 76, cx + 5, 92, '#1c1c20', '#33343c');
     b.curve(cx + 1, 86, cx + 1, 92, cx + 7, 94, '#d8574a'); b.curve(cx, 87, cx, 94, cx + 7, 95, '#3b5fb8');
