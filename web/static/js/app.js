@@ -1,5 +1,6 @@
 'use strict';
 /* Η λογική της σελίδας: φέρνει μετρήσεις από το Pi και γεμίζει κάρτες, γραφήματα, φυτά και ρεκόρ.
+   Στη δημόσια έκδοση, που δεν έχει server, στα ίδια ερωτήματα απαντάει το thingspeak.js.
    Κάθε λεπτό ζητάει μόνο το μικρό /api/latest. Τα υπόλοιπα φορτώνουν όταν μπει νέα μέτρηση ή ανοίξει η σελίδα τους. */
 (() => {
   const CONFIG = JSON.parse(document.getElementById('config').textContent);
@@ -72,14 +73,19 @@
   /** «2 ώρες» -> «2 ωρών», για το «μέσος όρος …». */
   const genitive = text => text.replace(/λεπτά$/, 'λεπτών').replace(/λεπτό$/, 'λεπτού').replace(/ώρες$/, 'ωρών').replace(/ώρα$/, 'ώρας').replace(/ημέρες$/, 'ημερών').replace(/ημέρα$/, 'ημέρας');
 
-  // ---------- Επικοινωνία με το Pi ----------
+  // ---------- Επικοινωνία με το Pi ή, στη δημόσια έκδοση, με το ThingSpeak ----------
+
+  const PUBLIC = typeof ThingSpeak !== 'undefined';
+  const SOURCE = PUBLIC ? 'Το ThingSpeak' : 'Το Raspberry Pi';
+  // Η δημόσια έκδοση δεν έχει τη σελίδα «Σύστημα» ούτε τα επιτεύγματα (δες index.html)
+  const STATUS = PUBLIC ? null : { href: '#systima', text: 'Κατάσταση αισθητήρων' };
 
   const store = { latest: null, day: null, summary: null };
   let clockShift = 0;   // διαφορά ρολογιού Pi και συσκευής
   const now = () => Date.now() + clockShift;
 
   async function api(path) {
-    const r = await fetch('/api/' + path);
+    const r = await (PUBLIC ? ThingSpeak.answer(path) : fetch('/api/' + path));
     if (!r.ok) throw new Error(`${path}: ${r.status}`);
     const server = r.headers.get('X-Server-Time');
     if (server) clockShift = Math.round((parse(server) - Date.now()) / 1000) * 1000;
@@ -232,14 +238,17 @@
   ];
 
   function messages() {
-    if (!store.latest) return [['Μισό λεπτό', 'Ζητάω τις μετρήσεις από το Raspberry Pi…', null]];
+    if (!store.latest) return [['Μισό λεπτό', `Ζητάω τις μετρήσεις από ${PUBLIC ? 'το ThingSpeak' : 'το Raspberry Pi'}…`, null]];
     const list = [];
     const empty = Object.values(store.latest.latest).every(r => !r.timestamp);
-    if (empty) return [['Δεν υπάρχουν μετρήσεις', 'Η βάση δεδομένων είναι ακόμη άδεια. Μόλις γίνει η πρώτη μέτρηση, οι τιμές θα εμφανιστούν εδώ.', { href: '#systima', text: 'Κατάσταση αισθητήρων' }]];
+    if (empty) return [['Δεν υπάρχουν μετρήσεις', (PUBLIC ? 'Το ThingSpeak δεν έχει ακόμη καμία μέτρηση.' : 'Η βάση δεδομένων είναι ακόμη άδεια.') + ' Μόλις γίνει η πρώτη μέτρηση, οι τιμές θα εμφανιστούν εδώ.', STATUS]];
+    // Αν σταμάτησαν όλα μαζί, από το internet δεν φαίνεται αν φταίει το Pi, η σύνδεσή του ή οι αισθητήρες
+    const silent = PUBLIC && Object.keys(SENSOR_NAMES).every(isStale);
+    if (silent) list.push(['Δεν έρχονται νέες μετρήσεις', `Η τελευταία μέτρηση έφτασε στο ThingSpeak πριν από ${span(now() - Math.max(...Object.keys(SENSOR_NAMES).map(stampOf)))}. Ίσως το Raspberry Pi είναι κλειστό ή δεν έχει σύνδεση στο internet.`, STATUS]);
     for (const [src, name] of Object.entries(SENSOR_NAMES)) {
-      if (!isStale(src)) continue;
+      if (silent || !isStale(src)) continue;
       const t = stampOf(src);
-      list.push(['Ένας αισθητήρας δεν απαντά', `Ο αισθητήρας ${name} ${t ? `δεν έχει στείλει μέτρηση εδώ και ${span(now() - t)}` : 'δεν έχει στείλει ακόμη καμία μέτρηση'}. Έλεγξε τα καλώδια και τη σύνδεσή του.`, { href: '#systima', text: 'Κατάσταση αισθητήρων' }]);
+      list.push(['Ένας αισθητήρας δεν απαντά', `Ο αισθητήρας ${name} ${t ? `δεν έχει στείλει μέτρηση εδώ και ${span(now() - t)}` : 'δεν έχει στείλει ακόμη καμία μέτρηση'}. Έλεγξε τα καλώδια και τη σύνδεσή του.`, STATUS]);
     }
     const rs = METRICS.map(m => ({ m, r: reading(m) }));
     ['bad', 'warn'].forEach(level => rs.filter(x => x.r.level === level).forEach(({ m, r }) => {
@@ -275,7 +284,7 @@
       scd30: () => ['Αισθητήρας αέρα SCD30', `Βρίσκεται στο κάτω μέρος της λευκής θήκης, όπου ο αέρας μπαίνει από τις σχισμές. Μετρά το διοξείδιο του άνθρακα (${v('co2')} ppm), τη θερμοκρασία (${v('temperature')} °C) και την υγρασία του αέρα (${v('humidity')}%). Το λαμπάκι δείχνει την κατάσταση του CO2: πράσινο, κίτρινο ή κόκκινο.`, link('co2')],
       probe: () => ['Αισθητήρας εδάφους', `Είναι χωρητικός αισθητήρας. Η μαύρη λάμα του βρίσκεται μέσα στο χώμα και ανιχνεύει πόσο νερό υπάρχει γύρω της. Τώρα η υγρασία του χώματος είναι ${v('percentage')}%. Η τιμή φτάνει στο Raspberry Pi μέσω του Arduino.`, link('percentage')],
       soil: () => ['Χώμα και χαλίκι', `Το σκούρο τμήμα δείχνει το υγρό χώμα και ανεβαίνει όσο αυξάνεται η υγρασία, που τώρα είναι ${v('percentage')}%. Το χαλίκι από κάτω συγκεντρώνει το επιπλέον νερό, ώστε να μη σαπίζουν οι ρίζες.`, link('percentage')],
-      pi: () => ['Raspberry Pi', `Είναι ο μικρός υπολογιστής του συστήματος. Κάθε ${span(interval())} διαβάζει τους αισθητήρες και αποθηκεύει τις τιμές στη βάση δεδομένων. Από αυτόν φορτώνει και η ιστοσελίδα που βλέπεις.`, { href: '#systima', text: 'Κατάσταση συστήματος' }],
+      pi: () => ['Raspberry Pi', `Είναι ο μικρός υπολογιστής του συστήματος. Κάθε ${span(interval())} διαβάζει τους αισθητήρες και αποθηκεύει τις τιμές στη βάση δεδομένων. ${PUBLIC ? 'Τις στέλνει και στο ThingSpeak, από όπου τις διαβάζει η ιστοσελίδα που βλέπεις.' : 'Από αυτόν φορτώνει και η ιστοσελίδα που βλέπεις.'}`, PUBLIC ? null : { href: '#systima', text: 'Κατάσταση συστήματος' }],
       arduino: () => ['Arduino', 'Ο αισθητήρας εδάφους δίνει αναλογικό σήμα, που το Raspberry Pi δεν μπορεί να διαβάσει απευθείας. Το Arduino μετατρέπει το σήμα σε αριθμό και τον στέλνει στο Raspberry Pi με καλώδιο USB.', null],
       frog: () => messages()[++sayIndex % messages().length],
     };
@@ -305,6 +314,7 @@
       const plotBox = h('div', { class: 'plot' }), table = h('div', { class: 'scroll', hidden: true, tabindex: '0' });
       const stats = h('div', { class: 'chart-stats' });
       const csv = h('a', { class: 'btn', download: true, title: 'Λήψη των μετρήσεων σε αρχείο CSV (ανοίγει στο Excel)', 'aria-label': `Λήψη CSV: ${m.plain}` }, 'CSV');
+      if (PUBLIC) { csv.href = '#grafimata'; csv.addEventListener('click', () => ThingSpeak.fillCsv(csv, m.src, rangeQuery())); }
       const toggle = h('button', { class: 'btn square', type: 'button', 'aria-pressed': 'false', title: 'Προβολή σε πίνακα', 'aria-label': `Προβολή σε πίνακα: ${m.plain}` }, glyph('table'));
       const chart = new Charts.Chart(plotBox, {
         color: m.color, dec: m.dec, unit: m.unit, bounds: m.bounds, minSpan: m.minSpan, format: num, formatTime: when,
@@ -359,7 +369,7 @@
         c.chart.canvas.setAttribute('aria-label', pts.length
           ? `${m.plain}: ελάχιστο ${num(s.min, m.dec)}, μέσος όρος ${num(s.avg, m.dec)}, μέγιστο ${num(s.max, m.dec)} ${m.unit}` : `${m.plain}: καμία μέτρηση`);
         c.stats.replaceChildren(...[['ελάχιστο', s.min], ['μέσος όρος', s.avg], ['μέγιστο', s.max]].map(([t, v]) => h('span', {}, t + ' ', h('b', {}, num(v, m.dec)))));
-        c.csv.href = `/api/export/${m.src}?` + rangeQuery();
+        if (!PUBLIC) c.csv.href = `/api/export/${m.src}?` + rangeQuery();
         fillTable(m);
       });
       view.shownFrom = from; view.shownTo = to;
@@ -372,7 +382,7 @@
       console.error(e);
       if (id === loadId) {
         view.failed = true;   // το loadPage() ξαναζητάει το ίδιο διάστημα
-        trouble('Το Raspberry Pi δεν απαντά. Εμφανίζονται τα τελευταία διαθέσιμα δεδομένα και γίνεται νέα προσπάθεια κάθε λεπτό.');
+        trouble(SOURCE + ' δεν απαντά. Εμφανίζονται τα τελευταία διαθέσιμα δεδομένα και γίνεται νέα προσπάθεια κάθε λεπτό.');
       }
     } finally {
       if (id === loadId) $('charts').classList.remove('loading');
@@ -529,6 +539,7 @@
     }
 
     renderCalm(s.calm);
+    if (PUBLIC) return;
 
     const list = Object.entries(BADGES).map(([id, [ic, name, text]]) => ({ ic, name, text: text(), at: s.badges[id][0], goal: s.badges[id][1] }));
     $('badge-count').textContent = `${list.filter(b => b.at >= b.goal).length}/${list.length}`;
@@ -592,6 +603,7 @@
   let motionNow = 'full';
   function renderChoices(m) {
     if (m) motionNow = m;
+    if (PUBLIC) return;
     const fill = (id, options, current, pick) => $(id).replaceChildren($(id).querySelector('legend'),
       ...options.map(([v, label, g]) => h('button', { class: 'btn', type: 'button', 'aria-pressed': String(v === current), onclick: () => pick(v) }, g && glyph(g), label)));
     fill('set-theme', THEMES, document.documentElement.dataset.theme, setTheme);
@@ -611,7 +623,7 @@
         h('span', { id: 'limits-note', role: 'status' }, 'Αν ένα πεδίο μείνει κενό, δεν ισχύει όριο από εκείνη την πλευρά.')));
   }
   function limitsChanged(note) { renderLimits(); renderAll(); sayIndex = 0; say(messages()[0]); $('limits-note').textContent = note; }
-  $('limits').addEventListener('submit', e => {
+  if (!PUBLIC) $('limits').addEventListener('submit', e => {
     e.preventDefault();
     const limits = {};
     LIMIT_ROWS.forEach(([k]) => { limits[k] = { good: [null, null], ok: [null, null] }; });
@@ -638,7 +650,7 @@
 
   // ---------- Σελίδες και ανανέωση ----------
 
-  const VIEWS = ['arxiki', 'grafimata', 'fyta', 'rekor', 'systima'];
+  const VIEWS = ['arxiki', 'grafimata', 'fyta', 'rekor', ...(PUBLIC ? [] : ['systima'])];
   let page = 'arxiki', target = null;
   const done = {};   // για ποια μέτρηση έχει ήδη φορτώσει κάθε κομμάτι
 
@@ -682,12 +694,13 @@
       const first = !store.latest, before = version(store.latest);
       store.latest = await api('latest');
       trouble('');
+      tickClock();   // μόλις έγινε γνωστή η ώρα του Pi
       renderAll();
       if (first || before !== version(store.latest)) { sayIndex = 0; say(messages()[0]); }
       loadPage();
     } catch (e) {
       console.error(e);
-      trouble(store.latest ? 'Το Raspberry Pi δεν απαντά. Εμφανίζονται τα τελευταία διαθέσιμα δεδομένα και γίνεται νέα προσπάθεια κάθε λεπτό.' : 'Το Raspberry Pi δεν απαντά. Έλεγξε ότι είναι ανοιχτό και συνδεδεμένο στο δίκτυο. Γίνεται νέα προσπάθεια κάθε λεπτό.');
+      trouble(SOURCE + ' δεν απαντά. ' + (store.latest ? 'Εμφανίζονται τα τελευταία διαθέσιμα δεδομένα και γίνεται' : PUBLIC ? 'Έλεγξε ότι έχεις σύνδεση στο internet. Γίνεται' : 'Έλεγξε ότι είναι ανοιχτό και συνδεδεμένο στο δίκτυο. Γίνεται') + ' νέα προσπάθεια κάθε λεπτό.');
       renderFresh();
     }
   }
