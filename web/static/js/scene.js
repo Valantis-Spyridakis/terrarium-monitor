@@ -2,7 +2,8 @@
 /* Η σκηνή του terrarium. Ζωγραφίζεται σε μικρό canvas (~180 pixels ύψος) και μεγεθύνεται.
    Ό,τι δείχνει βγαίνει από τις μετρήσεις:
      φως → η λάμπα · υγρασία αέρα → σταγόνες και ομίχλη στο τζάμι · CO₂ → φυσαλίδες
-     χώμα → μέχρι πού είναι βρεγμένο, και αν φυτά και βρύα είναι ζωηρά · ώρα → ο ουρανός στο παράθυρο */
+     χώμα → μέχρι πού είναι βρεγμένο, και αν φυτά και βρύα είναι ζωηρά · ώρα → ο ουρανός στο παράθυρο
+   Στις γιορτές το δωμάτιο στολίζεται γύρω από το terrarium (δες holidays.js). */
 const Scene = (() => {
   const { Buf, rng, rgb, mix, dither, BAYER, frog, plant, mossMound, spore } = Sprites;
   const H = 184, MIN_W = 214;
@@ -11,7 +12,7 @@ const Scene = (() => {
 
   let canvas, ctx, W = 320, cx = 160;
   let layers = null, layersKey = '';
-  let state = { lamp: false, humidity: null, co2: null, temperature: null, soil: null, dry: 0, mood: 'open', hour: 12, date: new Date() };
+  let state = { lamp: false, humidity: null, co2: null, temperature: null, soil: null, dry: 0, mood: 'open', hour: 12, date: new Date(), holiday: null };
   let theme = 'day', motion = 'full', timer = null, frame = 0;
   let drops = [], motes = [];
   let onLayout = () => {};
@@ -76,6 +77,7 @@ const Scene = (() => {
       const y0 = Math.round(front(x, BASE, 5, 10)) + 1;
       for (let y = y0; y < y0 + 5; y++) if (y < 177 && dither(x, y, 0.8 - (y - y0) / 6)) b.set(x, y, '#a89878');
     }
+    if (state.holiday) state.holiday.wall(b, { cx, date: state.date });
   }
 
   function drawWindow(b, x0, y0, w, h, day) {
@@ -100,12 +102,14 @@ const Scene = (() => {
       [[8, 18], [32, 32]].forEach(([x, y]) => b.stamp(['....www.....', '..wwwwwww...', '.wwwwwwwwww.', 'wwwwwwwwwwww', '.cccccccccc.'], { w: '#ffffff', c: '#d9effa' }, x0 + x, y0 + y));
     }
     // λόφοι με ελιές
+    const snow = state.holiday && state.holiday.snow, hills = snow ? ['#c3d6e2', '#eef5f8'] : ['#5e9440', '#7fae5a'];
     for (let x = 0; x < w; x++) {
       const a = h - 20 - 6 * Math.sin(x / 13 + 1), c = h - 9 - 4 * Math.sin(x / 9 + 3);
-      for (let y = Math.round(a); y < h; y++) b.set(x0 + x, y0 + y, mix(y > c ? '#5e9440' : '#7fae5a', '#15233a', (1 - day) * 0.75));
+      for (let y = Math.round(a); y < h; y++) b.set(x0 + x, y0 + y, mix(y > c ? hills[0] : hills[1], '#15233a', (1 - day) * (snow ? 0.55 : 0.75)));
     }
     [[9, 62], [24, 66], [44, 60]].forEach(([x, y]) => b.stamp(['.ggg.', 'ggggg', 'ggggg', '.gng.', '..n..', '..n..'],
       { g: mix('#3f6f38', '#101c30', (1 - day) * 0.75), n: mix('#5a3f2a', '#101c30', (1 - day) * 0.75) }, x0 + x, y0 + y + 4));
+    if (state.holiday && state.holiday.sky) state.holiday.sky(b, x0, y0, w, h, day);
     // κούφωμα
     const f = '#7e98a3', hi = '#a9c0c6', lo = '#566d78';
     b.rect(x0 - 4, y0 - 4, w + 8, 4, f); b.rect(x0 - 4, y0 + h, w + 8, 5, f);
@@ -386,7 +390,8 @@ const Scene = (() => {
   function build() {
     const day = Math.round(daylight(state.hour, state.date) * 8) / 8;
     const lamp = state.lamp, wetStep = state.soil == null ? -1 : Math.round(state.soil / 4);
-    const key = [W, day, lamp, wetStep, state.dry, state.date.toDateString()].join('|');
+    const holiday = state.holiday;
+    const key = [W, day, lamp, wetStep, state.dry, state.date.toDateString(), holiday && holiday.id].join('|');
     if (key === layersKey) return;
     layersKey = key;
     const back0 = new Buf(W, H), mid = new Buf(W, H), moss = new Buf(W, H), top = new Buf(W, H);
@@ -395,6 +400,7 @@ const Scene = (() => {
     drawProbe(moss); drawMoss(moss, MOSS_FRONT);
     SPORES.forEach(([dx, up, h]) => spore(moss, cx + dx, Math.round(groundFront(cx + dx)) - up, h, state.dry));
     drawFront(top);
+    if (holiday) holiday.table(top, { cx, date: state.date });
     layers = { back: back0.canvas(), mid: mid.canvas(), moss: moss.canvas(), top: top.canvas(), light: lightMap(day, lamp), day, lamp };
     seedParticles();
   }
@@ -462,7 +468,9 @@ const Scene = (() => {
     if (!layers) return;
     const moving = motion !== 'off', wind = moving ? 1 : 0;
     ctx.globalCompositeOperation = 'source-over';
+    const holiday = state.holiday, room = { dot, frame, moving, cx, day: layers.day, date: state.date };
     ctx.drawImage(layers.back, 0, 0);
+    if (holiday && holiday.window) holiday.window(room);
     const plants = z => PLANTS.forEach(([name, dx, y, flip, layer], i) => {
       if (layer !== z) return;
       const img = plant(name, state.dry);
@@ -479,6 +487,8 @@ const Scene = (() => {
     const f = frog(face);
     ctx.drawImage(f, 0, 0, 18, 9, cx - 30, 99 + breath, 18, 9);
     ctx.drawImage(f, 0, 9, 18, 6, cx - 30, 108, 18, 6);
+    if (holiday) ctx.drawImage(holiday.hat.img, cx - 30 + holiday.hat.x, 99 + breath + holiday.hat.y);
+    if (holiday && holiday.beside) holiday.beside(room);
     // ομίχλη όταν η υγρασία είναι πολύ ψηλή
     if (state.humidity > 85) {
       ctx.fillStyle = 'rgba(242,251,248,0.7)';
@@ -526,6 +536,7 @@ const Scene = (() => {
         dot(x - 1, y, 'rgba(214,240,110,0.35)', 3, 1); dot(x, y - 1, 'rgba(214,240,110,0.35)', 1, 3); dot(x, y, '#f6ffb0');
       }
     }
+    if (holiday && holiday.glow) holiday.glow(room);
     // LED: Raspberry Pi, Arduino, και στο σπιτάκι των αισθητήρων το χρώμα της κατάστασης του CO₂
     dot(cx - 18, 50, !moving || frame % 11 < 7 ? '#8dff6a' : '#1f5b30');
     dot(cx + 30, 47, !moving || frame % 5 < 2 ? '#ffe14a' : '#8a6a1c');

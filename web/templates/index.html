@@ -15,9 +15,11 @@
   <script>
     // Πριν ζωγραφιστεί η σελίδα, ώστε να μην αναβοσβήνει με λάθος θέμα
     (() => {
-      let t = null;
-      try { t = JSON.parse(localStorage.getItem('terrarium') || '{}').theme; } catch (e) { /* χωρίς αποθήκευση */ }
-      document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day');
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem('terrarium') || '{}'); } catch (e) { /* χωρίς αποθήκευση */ }
+      const root = document.documentElement.dataset;
+      root.theme = saved.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day');
+      if (saved.holiday) root.holiday = saved.holiday;   // η γιορτή της προηγούμενης επίσκεψης. Αν άλλαξε, τη διορθώνει το app.js
     })();
   </script>
 </head>
@@ -39,6 +41,7 @@
     <button class="btn square" id="kiosk" type="button" title="Πλήρης οθόνη" aria-label="Πλήρης οθόνη"><i class="gl g-full"></i></button>
   </div>
 </header>
+<div class="trim" aria-hidden="true"></div>
 
 <p class="alert" id="alert" role="alert" hidden></p>
 
@@ -174,6 +177,7 @@
 
 <script id="config" type="application/json">{{ config|tojson }}</script>
 <script src="{{ asset('js/sprites.js') }}" defer></script>
+<script src="{{ asset('js/holidays.js') }}" defer></script>
 <script src="{{ asset('js/scene.js') }}" defer></script>
 <script src="{{ asset('js/charts.js') }}" defer></script>
 {% if public %}<script src="{{ asset('js/thingspeak.js') }}" defer></script>

@@ -1,4 +1,4 @@
-/* Χρώματα: κάθε θέμα αλλάζει μόνο αυτές τις μεταβλητές */
+/* Χρώματα: κάθε θέμα και κάθε γιορτή αλλάζει μόνο αυτές τις μεταβλητές */
 :root {
   --u: 4px;                     /* ένα «pixel» του πλαισίου */
   --bg1: #88a96c; --bg2: #7fa164;
@@ -32,6 +32,22 @@
   --co2: #0f380f; --temp: #0f380f; --hum: #0f380f; --lux: #0f380f; --soil: #0f380f;
   --on-bg: #0f380f;
 }
+
+/* Γιορτές: άλλο φόντο, κορνίζα και κουμπιά, στην Ημέρα και στη Νύχτα. Το Ρετρό κρατάει τα πράσινά του.
+   Τα σχέδια (--motif, --trim) τα φτιάχνει το holidays.js. */
+[data-holiday="xristougenna"][data-theme="day"] {
+  --bg1: #a9c4cf; --bg2: #9fbcc8; --on-bg: #14262f; --frame: #b23a34; --frame-hi: #de7a6a; --frame-lo: #7c2220; --accent: #1f6b3a; --on-accent: #fff6e8;
+}
+[data-holiday="xristougenna"][data-theme="night"] {
+  --bg1: #12243a; --bg2: #152a43; --frame: #8e2f33; --frame-hi: #c25a55; --frame-lo: #5c1d22; --accent: #7fd08a; --on-accent: #0b2414;
+}
+[data-holiday="protoxronia"][data-theme="day"] {
+  --bg1: #2b3566; --bg2: #2f3a6e; --on-bg: #f3ecd2; --frame: #c9972f; --frame-hi: #f0cf6a; --frame-lo: #8a621a; --accent: #3a3f8f; --on-accent: #fff6e8;
+}
+[data-holiday="protoxronia"][data-theme="night"] {
+  --bg1: #14163a; --bg2: #171a42; --frame: #a77f2b; --frame-hi: #d9b75a; --frame-lo: #6b4f18; --accent: #f2cf5b; --on-accent: #241a02;
+}
+
 [data-theme="gb"] .ic, [data-theme="gb"] .plant-pic canvas, [data-theme="gb"] .frog { filter: grayscale(1) sepia(1) hue-rotate(45deg) saturate(3) brightness(.8); }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -39,7 +55,8 @@
 html { overflow-y: scroll; }
 body {
   font: 500 21px/1.3 Handjet, 'Courier New', monospace; color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
-  background: conic-gradient(var(--bg2) 25%, var(--bg1) 0 50%, var(--bg2) 0 75%, var(--bg1) 0) 0 0 / 64px 64px;
+  background: var(--motif, none) 2px 2px / 128px 128px, conic-gradient(var(--bg2) 25%, var(--bg1) 0 50%, var(--bg2) 0 75%, var(--bg1) 0) 0 0 / 64px 64px;
+  image-rendering: pixelated;
   word-spacing: 2px;
 }
 h1, h2, h3 { font-family: 'Press Start 2P', monospace; font-weight: 400; line-height: 1.4; text-wrap: balance; }
@@ -90,6 +107,10 @@ canvas { image-rendering: pixelated; display: block; }
 .tools .btn { background: transparent; color: inherit; box-shadow: none; margin: 0; }
 .tools .btn:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
 [data-theme="gb"] .top { color: #c4de4a; }
+/* Γιρλάντα κάτω από την κεφαλίδα, μόνο στις γιορτές */
+.trim { display: none; position: relative; height: 0; pointer-events: none; }
+[data-holiday] .trim { display: block; }
+.trim::before { content: ''; position: absolute; inset: var(--u) 0 auto; height: 20px; background: var(--trim) center top / calc(var(--trim-w) * 2px) 20px repeat-x; }
 .alert { width: 100%; max-width: 1240px; margin: 20px auto 0; padding: 12px 18px; background: var(--bad); color: #fff; font-weight: 700; }
 [data-theme="night"] .alert { color: #2a0906; }
 
@@ -106,7 +127,7 @@ main { flex: 1; width: 100%; max-width: 1272px; margin: 0 auto; padding: 20px 16
 .clock { font: 16px/1 'Press Start 2P', monospace; color: #fff8d8; background: rgb(20 14 12 / .62); padding: 10px; }
 
 .dialog { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 14px 18px; min-height: 112px; border-top: var(--u) solid var(--frame); }
-canvas.frog { width: 72px; height: 60px; }
+canvas.frog { width: 72px; height: auto; }
 .dialog-text { min-width: 0; }
 .dialog-text p { font-size: 23px; line-height: 1.25; max-width: 70ch; text-wrap: pretty; }
 #say-title { color: var(--muted); font-size: 19px; }
@@ -293,7 +314,7 @@ legend { font-weight: 700; margin-bottom: 6px; }
 /* Πλήρης οθόνη: μόνο η σκηνή και οι τιμές */
 #kiosk-off { display: none; pointer-events: auto; }
 .kiosk #kiosk-off { display: inline-flex; }
-.kiosk .top, .kiosk .foot, .kiosk .fresh, .kiosk .dialog-actions, .kiosk .view:not(#v-arxiki) { display: none !important; }
+.kiosk .top, .kiosk .trim, .kiosk .foot, .kiosk .fresh, .kiosk .dialog-actions, .kiosk .view:not(#v-arxiki) { display: none !important; }
 .kiosk main { flex: none; max-width: none; padding: 0; height: 100vh; }
 .kiosk .view { height: 100%; grid-template-rows: 1fr auto auto; gap: 0; }
 .kiosk .calm { margin: 0; box-shadow: none; padding: 8px 18px; border-top: var(--u) solid var(--frame); }
@@ -323,9 +344,10 @@ legend { font-weight: 700; margin-bottom: 6px; }
   .tabs a { flex: 1; flex-direction: column; justify-content: center; gap: 4px; padding: 8px 0; min-height: 62px; font-size: 17px; line-height: 1; }
   .tabs .gl { display: block; width: 27px; height: 27px; }
   main { padding: 10px 6px 24px; }
+  [data-holiday] main { padding-top: 20px; }
   .view { gap: 12px; }
   .dialog { grid-template-columns: auto 1fr; padding: 12px; gap: 8px 12px; align-items: start; }
-  canvas.frog { width: 54px; height: 45px; }
+  canvas.frog { width: 54px; }
   .dialog-text p { font-size: 21px; min-height: 4em; }
   .dialog-actions { grid-column: 1 / -1; }
   .hud { padding: 6px; }
