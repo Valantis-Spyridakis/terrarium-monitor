@@ -74,8 +74,17 @@ def describe_read(item):
         return False, "σταμάτησε από σφάλμα"
     if len(silent) == len(SENSORS):
         return False, "δεν απάντησε κανένας αισθητήρας"
+    missing = ("δεν απάντησε ο αισθητήρας " if len(silent) == 1 else "δεν απάντησαν οι αισθητήρες ") + " και ".join(silent)
+    # Ο αισθητήρας απάντησε, αλλά η τιμή του δεν γράφτηκε, π.χ. "DB error [scd30]: database or disk is full"
+    unsaved = [name for key, name in SENSORS.items() if any(line.startswith(f"DB error [{key.lower()}]") for line in lines)]
+    if unsaved:
+        if len(silent) + len(unsaved) == len(SENSORS):
+            lost = "δεν γράφτηκε τίποτα στη βάση"
+        else:
+            lost = ("δεν γράφτηκε στη βάση η μέτρηση " if len(unsaved) == 1 else "δεν γράφτηκαν στη βάση οι μετρήσεις ") + " και ".join(unsaved)
+        return False, f"{missing}, και {lost}" if silent else f"απάντησαν όλοι οι αισθητήρες, αλλά {lost}"
     if silent:
-        return False, ("δεν απάντησε ο αισθητήρας " if len(silent) == 1 else "δεν απάντησαν οι αισθητήρες ") + " και ".join(silent)
+        return False, missing
     if any("απορρίφθηκε" in line for line in lines):
         return False, "γράφτηκε στη βάση, αλλά το ThingSpeak δεν τη δέχτηκε. Έλεγξε το κλειδί"
     if any(line.startswith("ThingSpeak error") for line in lines):
