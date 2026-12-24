@@ -12,10 +12,12 @@ USER_NAME="$1"
 INTERVAL="$2"
 AUTO="${3:-}"
 
-# Τα αντίγραφα ασφαλείας εγκαθίστανται πάντα, αλλά τα ενεργοποιεί το backup.py, αφού επιλεγεί USB.
+# Όλες οι υπηρεσίες εγκαθίστανται πάντα. Τα αντίγραφα ασφαλείας τα ενεργοποιεί το backup.py, αφού
+# επιλεγεί USB. Η αυτόματη ενημέρωση ενεργοποιείται πιο κάτω ή από τη Διαχείριση του site.
 units=(terrarium-web.service terrarium-read.service terrarium-read.timer
-       terrarium-backup.service terrarium-backup.timer)
-[[ "$AUTO" == "auto" ]] && units+=(terrarium-update.service terrarium-update.timer)
+       terrarium-backup.service terrarium-backup.timer
+       terrarium-update.service terrarium-update.timer
+       terrarium-manage.socket terrarium-manage@.service)
 
 for u in "${units[@]}"; do
   sed -e "s|@USER@|$USER_NAME|g" -e "s|@DIR@|$DIR|g" -e "s|@INTERVAL@|$INTERVAL|g" \
@@ -24,7 +26,8 @@ done
 
 systemctl daemon-reload
 systemctl enable --now terrarium-web.service terrarium-read.timer
-systemctl restart terrarium-web.service
+systemctl enable terrarium-manage.socket
+systemctl restart terrarium-manage.socket terrarium-web.service
 
 if [[ "$AUTO" == "auto" ]]; then
   systemctl enable --now terrarium-update.timer

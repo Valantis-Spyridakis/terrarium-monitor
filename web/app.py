@@ -15,9 +15,12 @@ import sqlite3
 import threading
 import time
 
+import admin
 import config
+import settings
 
 app = Flask(__name__)
+app.register_blueprint(admin.bp)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.environ.get("TERRARIUM_DB", os.path.join(BASE_DIR, "database", "terrarium.db"))
 
@@ -63,13 +66,14 @@ _cache = OrderedDict()
 _cache_lock = threading.Lock()
 
 
-def db_version():
-    return tuple(one(f"SELECT MAX(id) AS v FROM {table}").get("v") for table, _ in SENSORS.values())
+def data_version():
+    """Αλλάζει όταν μπει νέα μέτρηση ή αλλάξουν τα όρια από τη Διαχείριση."""
+    return (settings.version(), *(one(f"SELECT MAX(id) AS v FROM {table}").get("v") for table, _ in SENSORS.values()))
 
 
 def cached_json(key, ttl, build):
-    """Απάντηση JSON από την cache, ή από το build() αν υπάρχει νέα μέτρηση ή πέρασαν ttl δευτερόλεπτα."""
-    version = db_version()
+    """Απάντηση JSON από την cache, ή από το build() αν άλλαξαν τα δεδομένα ή πέρασαν ttl δευτερόλεπτα."""
+    version = data_version()
     with _cache_lock:   # ένας υπολογισμός τη φορά, οι υπόλοιποι περιμένουν το έτοιμο
         hit = _cache.get(key)
         if hit and hit[0] == version and time.monotonic() - hit[1] < ttl:
@@ -151,9 +155,9 @@ def cache_static(resp):
 
 
 def page_config():
-    """Οι ρυθμίσεις του config.py που χρειάζεται η σελίδα. Τις παίρνει και η δημόσια έκδοση (scripts/build_public.py)."""
+    """Οι ρυθμίσεις που χρειάζεται η σελίδα. Τις παίρνει και η δημόσια έκδοση (scripts/build_public.py)."""
     return {
-        "limits": config.LIMITS,
+        "limits": settings.limits(),
         "lightOnLux": config.LIGHT_ON_LUX,
         "plants": config.PLANTS,
     }
@@ -268,9 +272,9 @@ def hourly():
 
 def count_outside(*cols):
     """Στήλες SQL που μετρούν πόσες μετρήσεις της ημέρας ήταν κάτω ή πάνω από τα ανεκτά όρια."""
-    sql, params = [], []
+    sql, params, limits = [], [], settings.limits()
     for col, key in cols:
-        low, high = config.LIMITS[key]["ok"]
+        low, high = limits[key]["ok"]
         sql.append(f"SUM({col} < ?) AS {col}_low, SUM({col} > ?) AS {col}_high")
         params += [-math.inf if low is None else low, math.inf if high is None else high]
     return ", ".join(sql), params
@@ -354,7 +358,7 @@ def day_problems(rows, today):
     r = rows.get("tsl")
     if r and not today and r["light_hours"] is not None:
         covered = datetime.strptime(r["last"], FMT) - datetime.strptime(r["first"], FMT)
-        low, high = config.LIMITS["light"]["ok"]
+        low, high = settings.limits()["light"]["ok"]
         if covered >= timedelta(hours=20) and not inside(r["light_hours"], r["light_hours"], (low, high)):
             found.append({"metric": "lux", "value": round(r["light_hours"], 1),
                           "dir": -1 if low is not None and r["light_hours"] < low else 1})
@@ -406,7 +410,7 @@ def summary():
                     for t, _ in SENSORS.values()), default=0)
         uptime = min(100, round(100 * week / (7 * 86400 / reading_interval())))
 
-        limits = config.LIMITS
+        limits = settings.limits()
         soil_min = limits["soil"]["ok"][0] or 0
         # επίτευγμα -> [πού βρίσκεται, στόχος]
         badges = {
@@ -519,4 +523,4 @@ if __name__ == "__main__":
         logging.getLogger("waitress.queue").setLevel(logging.ERROR)   # λιγότερες εγγραφές στην κάρτα SD
         # Κάθε browser ανοίγει έως 6 συνδέσεις. Με το αρχικό όριο του waitress (100), όταν μια τάξη
         # ανοίγει το site μαζί, κάποιοι περιμένουν ώσπου να κλείσουν οι συνδέσεις των άλλων.
-        serve(app, host="0.0.0.0", port=port, threads=4, connection_limit=500)
+        serve(app, host="0.0.0.0", port=port, threads=4, connection_limit=500, max_request_body_size=65536)

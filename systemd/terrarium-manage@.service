@@ -1,0 +1,10 @@
+[Unit]
+Description=Terrarium: one management request
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=@DIR@/.venv/bin/python @DIR@/scripts/manage.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=45min

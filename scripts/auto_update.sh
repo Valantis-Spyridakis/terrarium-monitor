@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Αυτόματη ενημέρωση από το GitHub. Το τρέχει το terrarium-update.timer (ως root).
+# Ενημέρωση από το GitHub. Το τρέχει κάθε νύχτα το terrarium-update.timer (ως root),
+# και η Διαχείριση του site όταν το ζητήσει ο χρήστης.
 #
 # Αν υπάρχει νέα έκδοση στο main: εγκαθιστά νέες βιβλιοθήκες, αν άλλαξε το requirements.txt,
 # κατεβάζει τον κώδικα, ξαναγράφει τις υπηρεσίες και ξαναξεκινάει το site.
@@ -46,6 +47,9 @@ as_user git merge --ff-only --quiet "$NEW"
 echo "Ενημέρωση ${OLD:0:7} → ${NEW:0:7}:"
 as_user git log --oneline "$OLD..$NEW"
 
+# Αν η ενημέρωση ζητήθηκε από τη Διαχείριση, μπορεί η αυτόματη να είναι κλειστή: μένει όπως ήταν.
+AUTO=""
+systemctl is-enabled --quiet terrarium-update.timer 2>/dev/null && AUTO=auto
 INTERVAL="$(sed -n 's/^OnUnitActiveSec=//p' /etc/systemd/system/terrarium-read.timer 2>/dev/null || true)"
-"$DIR/scripts/install_units.sh" "$USER_NAME" "${INTERVAL:-15min}" auto
+"$DIR/scripts/install_units.sh" "$USER_NAME" "${INTERVAL:-15min}" $AUTO
 echo "Έτοιμο."

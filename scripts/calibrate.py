@@ -6,6 +6,9 @@
 
 Όσο τρέχει, οι αυτόματες μετρήσεις παραλείπονται, ώστε να μη γραφτούν στη βάση τιμές
 από το ανοιχτό παράθυρο ή από το ποτήρι με το νερό.
+
+Τα ίδια βήματα δείχνει και η Διαχείριση του site. Τότε τρέχει με TERRARIUM_WEB=1: γράφει μία
+γραμμή JSON για κάθε μήνυμα ή ερώτηση και διαβάζει μία γραμμή για κάθε απάντηση.
 """
 import json
 import os
@@ -40,8 +43,48 @@ class CalibrationError(Exception):
     """Κάτι δεν πήγε καλά. Το μήνυμα εξηγεί στον χρήστη τι να κάνει."""
 
 
+# ---------- Μηνύματα και ερωτήσεις, στο τερματικό ή στο site ----------
+
+WEB = os.environ.get("TERRARIUM_WEB") == "1"
+
+
+def send(**message):
+    print(json.dumps(message, ensure_ascii=False), flush=True)
+
+
+def ask(kind, question, prompt):
+    if not WEB:
+        return input(prompt)
+    send(ask=kind, text=question.strip())
+    return input()
+
+
+def say(text):
+    send(say=text.strip()) if WEB else print(text)
+
+
+def wait_ready(text="", prompt="Πάτα Enter όταν είναι έτοιμο. "):
+    """Περιμένει να πει ο χρήστης ότι έκανε όσα γράφει το text."""
+    ask("ready", text, f"{text} {prompt}".lstrip(" "))
+
+
 def confirm(question):
-    return input(f"{question} Γράψε ναι ή όχι: ").strip().lower() in ("ναι", "ναί", "ν", "nai", "yes", "y")
+    answer = ask("confirm", question, f"{question} Γράψε ναι ή όχι: ")
+    return answer.strip().lower() in ("ναι", "ναί", "ν", "nai", "yes", "y")
+
+
+def progress(seconds, text):
+    """Η τωρινή τιμή, στην ίδια γραμμή, όσο περιμένουμε."""
+    clock = f"{seconds // 60}:{seconds % 60:02d}"
+    if WEB:
+        send(progress=text, clock=clock)
+    else:
+        print(f"\r  {clock:>5}  {text}   ", end="", flush=True)
+
+
+def end_progress():
+    if not WEB:
+        print()
 
 
 def save_calibration(name, values):
@@ -91,17 +134,17 @@ def wait_until_stable(scd, index, label, drift, spread):
     Σταθερή σημαίνει ότι στα τελευταία 5 λεπτά ο μέσος όρος άλλαξε λιγότερο από drift
     και καμία τιμή δεν ξέφυγε περισσότερο από spread.
     """
-    print("Περιμένω να σταθεροποιηθεί η τιμή: τουλάχιστον 5 λεπτά, το πολύ 30. Διακοπή με Ctrl+C.")
+    say("Περιμένω να σταθεροποιηθεί η τιμή: τουλάχιστον 5 λεπτά, το πολύ 30." + ("" if WEB else " Διακοπή με Ctrl+C."))
     values, start = [], time.monotonic()
     while (elapsed := time.monotonic() - start) < TIME_LIMIT:
         values = (values + [next_measurement(scd)[index]])[-WINDOW:]
-        print(f"\r  {int(elapsed // 60):2d}:{int(elapsed % 60):02d}  {label.format(values[-1])}   ", end="", flush=True)
+        progress(int(elapsed), label.format(values[-1]))
         if len(values) == WINDOW:
             older, newer = statistics.mean(values[:WINDOW // 2]), statistics.mean(values[WINDOW // 2:])
             if abs(newer - older) <= drift and max(values) - min(values) <= spread:
-                print()
+                end_progress()
                 return newer
-    print()
+    end_progress()
     raise CalibrationError("Η τιμή δεν σταθεροποιήθηκε σε 30 λεπτά, γι' αυτό δεν έγινε βαθμονόμηση. "
                            "Δοκίμασε σε σημείο χωρίς ρεύματα αέρα και χωρίς ανθρώπους κοντά.")
 
@@ -112,11 +155,11 @@ def turn_off_auto_calibration(scd):
     time.sleep(0.1)
     if scd.get_auto_self_calibration_active() != 0:
         raise CalibrationError("Η αυτόματη βαθμονόμηση δεν έκλεισε. Τρέξε ξανά το πρόγραμμα.")
-    print("Η αυτόματη βαθμονόμηση του SCD30 είναι πλέον κλειστή.")
+    say("Η αυτόματη βαθμονόμηση του SCD30 είναι πλέον κλειστή.")
 
 
 def calibrate_co2():
-    print(f"""
+    say(f"""
 Βαθμονόμηση CO₂ (SCD30)
 
 Ο αισθητήρας θα μάθει πόσο είναι τα {FRESH_AIR} ppm, δηλαδή ο καθαρός εξωτερικός αέρας.
@@ -124,37 +167,37 @@ def calibrate_co2():
   2. Βάλ' το δίπλα σε ορθάνοιχτο παράθυρο, μακριά από ήλιο και βροχή.
   3. Απομακρύνσου: η αναπνοή έχει πολύ CO₂ και χαλάει τη βαθμονόμηση.
 """)
-    input("Πάτα Enter όταν είναι έτοιμο. ")
+    wait_ready()
     scd = open_scd30()
     before = wait_until_stable(scd, 0, "CO₂: {:.0f} ppm", drift=10, spread=80)
-    print(f"Ο αισθητήρας δείχνει {before:.0f} ppm. Ο καθαρός αέρας έχει περίπου {FRESH_AIR} ppm.")
+    say(f"Ο αισθητήρας δείχνει {before:.0f} ppm. Ο καθαρός αέρας έχει περίπου {FRESH_AIR} ppm.")
 
     if abs(before - FRESH_AIR) <= CO2_OK:
-        print("Η διαφορά είναι μέσα στην ακρίβεια του αισθητήρα, άρα δεν χρειάζεται βαθμονόμηση.")
+        say("Η διαφορά είναι μέσα στην ακρίβεια του αισθητήρα, άρα δεν χρειάζεται βαθμονόμηση.")
         if not confirm("Θέλεις να τον βαθμονομήσεις παρ' όλα αυτά;"):
             turn_off_auto_calibration(scd)
             return
     else:
         if before > CO2_SUSPICIOUS:
-            print("ΠΡΟΣΟΧΗ: η τιμή είναι πολύ υψηλή για καθαρό αέρα. Συνέχισε μόνο αν είσαι σίγουρος "
-                  "ότι ο αισθητήρας βρίσκεται σε καθαρό αέρα.")
+            say("ΠΡΟΣΟΧΗ: η τιμή είναι πολύ υψηλή για καθαρό αέρα. Συνέχισε μόνο αν είσαι σίγουρος "
+                "ότι ο αισθητήρας βρίσκεται σε καθαρό αέρα.")
         if not confirm(f"Η αλλαγή μένει μόνιμα στον αισθητήρα. Να οριστεί η τιμή του σε {FRESH_AIR} ppm;"):
-            print("Δεν έγινε βαθμονόμηση και δεν άλλαξε τίποτα.")
+            say("Δεν έγινε βαθμονόμηση και δεν άλλαξε τίποτα.")
             return
 
     scd._send_command(CMD_FORCED_RECALIBRATION, 0, [FRESH_AIR])
     turn_off_auto_calibration(scd)
     after = statistics.mean([next_measurement(scd)[0] for _ in range(15)][5:])
     save_calibration("co2", {"reference": FRESH_AIR, "before": round(before), "after": round(after)})
-    print(f"Τώρα ο αισθητήρας δείχνει {after:.0f} ppm.")
+    say(f"Τώρα ο αισθητήρας δείχνει {after:.0f} ppm.")
     if abs(after - FRESH_AIR) <= CO2_OK:
-        print("Η βαθμονόμηση του CO₂ ολοκληρώθηκε.")
+        say("Η βαθμονόμηση του CO₂ ολοκληρώθηκε.")
     else:
-        print("ΠΡΟΣΟΧΗ: η τιμή δεν πλησίασε τα αναμενόμενα. Περίμενε λίγα λεπτά και επανάλαβε τη βαθμονόμηση.")
+        say("ΠΡΟΣΟΧΗ: η τιμή δεν πλησίασε τα αναμενόμενα. Περίμενε λίγα λεπτά και επανάλαβε τη βαθμονόμηση.")
 
 
 def calibrate_temperature():
-    print("""
+    say("""
 Βαθμονόμηση θερμοκρασίας (SCD30)
 
 Τα ηλεκτρονικά ζεσταίνουν λίγο τον αισθητήρα, οπότε μπορεί να δείχνει μεγαλύτερη θερμοκρασία
@@ -162,11 +205,12 @@ def calibrate_temperature():
   1. Βάλε το θερμόμετρο δίπλα στον αισθητήρα, χωρίς να τον ακουμπά.
   2. Άφησέ τα μακριά από ήλιο, καλοριφέρ και ρεύματα αέρα.
 """)
-    input("Πάτα Enter όταν είναι έτοιμο. ")
+    wait_ready()
     scd = open_scd30()
     measured = wait_until_stable(scd, 1, "Θερμοκρασία: {:.1f} °C", drift=0.1, spread=1)
     try:
-        real = float(input(f"Ο αισθητήρας δείχνει {measured:.1f} °C. Τι δείχνει το θερμόμετρο; ").replace(",", "."))
+        question = f"Ο αισθητήρας δείχνει {measured:.1f} °C. Τι δείχνει το θερμόμετρο;"
+        real = float(ask("number", question, question + " ").replace(",", "."))
     except ValueError:
         raise CalibrationError("Δεν δόθηκε αριθμός, γι' αυτό δεν άλλαξε τίποτα.")
 
@@ -181,12 +225,12 @@ def calibrate_temperature():
         raise CalibrationError(f"Η διόρθωση θα ήταν {new:.1f} °C, που δεν είναι λογική. Δεν άλλαξε τίποτα. "
                                "Έλεγξε το θερμόμετρο.")
     if not confirm(f"Η διόρθωση θα αλλάξει από {old:.1f} σε {new:.1f} °C. Να αποθηκευτεί στον αισθητήρα;"):
-        print("Δεν άλλαξε τίποτα.")
+        say("Δεν άλλαξε τίποτα.")
         return
     scd.set_temperature_offset(new)
     turn_off_auto_calibration(scd)
     save_calibration("temperature", {"offset": new, "measured": round(measured, 1), "real": real})
-    print("Η βαθμονόμηση της θερμοκρασίας ολοκληρώθηκε. Η τιμή θα διορθωθεί σταδιακά, μέσα σε λίγα λεπτά.")
+    say("Η βαθμονόμηση της θερμοκρασίας ολοκληρώθηκε. Η τιμή θα διορθωθεί σταδιακά, μέσα σε λίγα λεπτά.")
 
 
 # ---------- Έδαφος ----------
@@ -196,32 +240,32 @@ def measure_soil(where):
     port = find_arduino_port()
     if not port:
         raise CalibrationError("Δεν βρέθηκε Arduino στις θύρες USB. Έλεγξε το καλώδιο.")
-    print("Μετρώ για 15 δευτερόλεπτα, κράτησέ τον ακίνητο…")
+    say("Μετρώ για 15 δευτερόλεπτα, κράτησέ τον ακίνητο…")
     raws = [raw for raw, _ in read_soil_lines(port, SOIL_LINES)]
     if len(raws) < SOIL_LINES:
         raise CalibrationError("Το Arduino δεν στέλνει αρκετές μετρήσεις. Έλεγξε ότι έχει το moisture.ino.")
     if max(raws) - min(raws) > SOIL_MAX_NOISE:
         raise CalibrationError(f"Η τιμή δεν ήταν σταθερή (από {min(raws)} έως {max(raws)}). Δεν άλλαξε τίποτα, δοκίμασε ξανά.")
     value = int(statistics.median(raws))
-    print(f"  Τιμή {where}: {value}")
+    say(f"  Τιμή {where}: {value}")
     return value
 
 
 def calibrate_soil():
-    print("""
+    say("""
 Βαθμονόμηση υγρασίας εδάφους
 
 Χρειάζεσαι ένα πανί και ένα ποτήρι νερό. Τα ηλεκτρονικά στο πάνω μέρος δεν πρέπει να βραχούν.
 """)
-    input("Βγάλε τον αισθητήρα από το χώμα, σκούπισέ τον να στεγνώσει καλά και κράτησέ τον στον αέρα. Πάτα Enter. ")
+    wait_ready("Βγάλε τον αισθητήρα από το χώμα, σκούπισέ τον να στεγνώσει καλά και κράτησέ τον στον αέρα.", "Πάτα Enter. ")
     dry = measure_soil("στον αέρα (0%)")
-    input("Βάλε τον αισθητήρα στο νερό, μόνο μέχρι τη γραμμή που έχει τυπωμένη. Πάτα Enter. ")
+    wait_ready("Βάλε τον αισθητήρα στο νερό, μόνο μέχρι τη γραμμή που έχει τυπωμένη.", "Πάτα Enter. ")
     wet = measure_soil("στο νερό (100%)")
     if dry - wet < SOIL_MIN_RANGE:
         raise CalibrationError("Οι δύο τιμές είναι πολύ κοντά ή ανάποδα, γι' αυτό δεν άλλαξε τίποτα. "
                                "Έλεγξε τα καλώδια AOUT, VCC και GND.")
     save_calibration("soil", {"dry": dry, "wet": wet})
-    print("Η βαθμονόμηση του εδάφους ολοκληρώθηκε. Ισχύει από την επόμενη μέτρηση.")
+    say("Η βαθμονόμηση του εδάφους ολοκληρώθηκε. Ισχύει από την επόμενη μέτρηση.")
 
 
 # ---------- Κατάσταση και μενού ----------
@@ -257,9 +301,10 @@ def run(name):
     try:
         ACTIONS[name][1]()
     except (CalibrationError, OSError) as e:
-        print(f"\n{e}")
+        send(error=str(e)) if WEB else print(f"\n{e}")
     if name != "status":
-        input("\nΒάλε τον αισθητήρα ξανά στη θέση του και πάτα Enter, για να συνεχιστούν οι αυτόματες μετρήσεις. ")
+        ask("ready", "Βάλε τον αισθητήρα ξανά στη θέση του, για να συνεχιστούν οι αυτόματες μετρήσεις.",
+            "\nΒάλε τον αισθητήρα ξανά στη θέση του και πάτα Enter, για να συνεχιστούν οι αυτόματες μετρήσεις. ")
 
 
 def main():
@@ -269,7 +314,7 @@ def main():
 
     lock = lock_sensors()
     if not lock:
-        print("Γίνεται μέτρηση αυτή τη στιγμή. Περιμένω να τελειώσει…")
+        say("Γίνεται μέτρηση αυτή τη στιγμή. Περιμένω να τελειώσει…")
         lock = lock_sensors(wait=True)
 
     if choice:

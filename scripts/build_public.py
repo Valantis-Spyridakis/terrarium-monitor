@@ -32,7 +32,7 @@ def build(out):
         if any(out.iterdir()) and not (out / "index.html").exists():
             sys.exit(f"Ο φάκελος {out} έχει άλλα αρχεία. Διάλεξε άλλον.")
         shutil.rmtree(out)
-    shutil.copytree(STATIC, out / "static")
+    shutil.copytree(STATIC, out / "static", ignore=shutil.ignore_patterns("admin.js"))      # η Διαχείριση υπάρχει μόνο στο Pi
     with site.app.test_request_context():
         page = render_template("index.html", asset=asset, public=True, config={
             **site.page_config(),

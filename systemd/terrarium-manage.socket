@@ -1,0 +1,12 @@
+[Unit]
+Description=Terrarium: management requests from the web site
+
+[Socket]
+ListenStream=/run/terrarium-manage.sock
+SocketUser=@USER@
+SocketMode=0600
+Accept=yes
+MaxConnections=8
+
+[Install]
+WantedBy=sockets.target

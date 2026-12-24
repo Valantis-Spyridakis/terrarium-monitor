@@ -3,6 +3,7 @@
     sudo .venv/bin/python scripts/backup.py            μενού
     sudo .venv/bin/python scripts/backup.py setup      κατευθείαν μία επιλογή:
                                                        setup, now, status ή off
+    sudo .venv/bin/python scripts/backup.py use UUID   επιλογή USB χωρίς ερωτήσεις (για τη Διαχείριση του site)
 
 Μετά τη ρύθμιση, το terrarium-backup.timer τρέχει κάθε νύχτα την επιλογή now.
 Χρειάζεται sudo, γιατί μόνο ο διαχειριστής μπορεί να συνδέσει (mount) ένα USB.
@@ -40,6 +41,7 @@ COPY_NAME = re.compile(r"terrarium_(\d{4}-\d\d-\d\d)_\d\d-\d\d-\d\d\.db")
 # Τα υπόλοιπα αρχεία που μπαίνουν στο USB: όνομα εκεί -> (αρχείο του project, δικαιώματα)
 EXTRA_FILES = {
     "calibration.json": ("calibration.json", 0o644),     # η βαθμονόμηση, αν έχει γίνει
+    "settings.json":    ("settings.json", 0o644),        # τα όρια, αν άλλαξαν από τη Διαχείριση
     "thingspeak.key":   ("thingspeak.key", 0o600),       # το Write API Key, αν έχει δοθεί
     "README.txt":       ("docs/RECOVERY.md", 0o644),     # οδηγίες για νέα κάρτα SD
 }
@@ -342,9 +344,28 @@ def choose_usb():
             print(f"Γράψε έναν αριθμό από το 0 έως το {len(usable)}.")
 
 
-def setup():
+def check_installed():
     if not os.path.exists(f"/etc/systemd/system/{TIMER}"):
         raise BackupError("Λείπει η υπηρεσία των αντιγράφων. Τρέξε πρώτα: cd ~/terrarium-monitor && ./install.sh")
+
+
+def start_using(device):
+    """Γράφει το πρώτο αντίγραφο στο USB και, αν πετύχει, το κρατάει για τα αντίγραφα κάθε νύχτας."""
+    make_backup(device)
+    save_config({"uuid": device["uuid"], "name": device["name"], "last": f"{datetime.now():%Y-%m-%d %H:%M}"})
+    run("systemctl", "enable", "--now", TIMER)
+
+
+def use(uuid):
+    check_installed()
+    device = next((usb for usb in find_usb()[0] if usb["uuid"] == uuid), None)
+    if not device:
+        raise BackupError("Αυτό το USB δεν είναι πια συνδεδεμένο. Κάνε νέα αναζήτηση.")
+    start_using(device)
+
+
+def setup():
+    check_installed()
     print(f"""
 Αντίγραφα ασφαλείας σε USB
 
@@ -354,12 +375,10 @@ USB δεν πειράζονται. Το κλειδί δεν είναι κρυπ�
     while device := choose_usb():
         print(f"\nΓράφω το πρώτο αντίγραφο στο {device['name']}…")
         try:
-            make_backup(device)
+            start_using(device)
         except BackupError as e:
             print(f"{e}\nΔοκίμασε ξανά ή διάλεξε άλλο USB.")
             continue
-        save_config({"uuid": device["uuid"], "name": device["name"], "last": f"{datetime.now():%Y-%m-%d %H:%M}"})
-        run("systemctl", "enable", "--now", TIMER)
         print("Η ρύθμιση ολοκληρώθηκε. Από εδώ και πέρα γίνεται αντίγραφο κάθε νύχτα στις 03:30. "
               "Άφησε το USB συνδεδεμένο.")
         return
@@ -410,7 +429,8 @@ ACTIONS = {
 
 def main():
     choice = sys.argv[1] if len(sys.argv) > 1 else None
-    if choice and choice not in ACTIONS:
+    uuid = sys.argv[2] if choice == "use" and len(sys.argv) == 3 else None
+    if choice and choice not in ACTIONS and not uuid:
         sys.exit(f"Άγνωστη επιλογή «{choice}». Διάλεξε: {', '.join(ACTIONS)}")
     if os.geteuid() != 0:
         sys.exit(f"Χρειάζονται δικαιώματα διαχειριστή. Τρέξε: {COMMAND}{' ' + choice if choice else ''}")
@@ -421,6 +441,8 @@ def main():
     except BlockingIOError:
         sys.exit("Το πρόγραμμα των αντιγράφων τρέχει ήδη. Δοκίμασε ξανά σε λίγο.")
 
+    if uuid:
+        return use(uuid)
     if choice:
         return ACTIONS[choice][1]()
     names = list(ACTIONS)
