@@ -13,9 +13,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "web"))
 
 import admin  # noqa: E402
+from terminal import accept_greek  # noqa: E402
 
 
 def set_code():
+    accept_greek()
     print(f"Ο κωδικός πρέπει να έχει τουλάχιστον {admin.MIN_CODE} χαρακτήρες. Όσο γράφεις δεν εμφανίζεται τίποτα.")
     while True:
         code = getpass.getpass("Νέος κωδικός για τη Διαχείριση (ή Enter για παράλειψη): ").strip()
@@ -50,3 +52,5 @@ if __name__ == "__main__":
         main()
     except (KeyboardInterrupt, EOFError):
         print("\nΔεν άλλαξε τίποτα.")
+    except UnicodeDecodeError:
+        sys.exit("\nΟ κωδικός δεν διαβάστηκε και δεν άλλαξε τίποτα. Δοκίμασε ξανά με λατινικά γράμματα και αριθμούς.")
