@@ -1,5 +1,6 @@
 # Python πακέτα για το Raspberry Pi (τα εγκαθιστά το install.sh)
 flask
+waitress          # ελαφρύς server για το site
 pyserial
 scd30-i2c
 adafruit-blinka

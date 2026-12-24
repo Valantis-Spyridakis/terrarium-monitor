@@ -1,3 +1,5 @@
+import fcntl
+import json
 import sqlite3
 import time
 import os
@@ -16,6 +18,10 @@ DB_PATH  = os.environ.get("TERRARIUM_DB", os.path.join(BASE_DIR, "database", "te
 BAUD_RATE = 9600
 SOIL_SAMPLES = 5   # πόσες μετρήσεις διαβάζονται· κρατάται η διάμεσος
 
+# Βαθμονόμηση: τη γράφει το calibrate.py (δεν ανεβαίνει στο GitHub).
+# Αν το αρχείο λείπει, ισχύει το ποσοστό που υπολογίζει το Arduino.
+CALIBRATION_FILE = os.path.join(BASE_DIR, "calibration.json")
+
 # ThingSpeak: το Write API Key μπαίνει στο αρχείο thingspeak.key (δεν ανεβαίνει στο GitHub).
 # Αν το αρχείο λείπει, οι μετρήσεις απλώς δεν στέλνονται.
 THINGSPEAK_KEY_FILE = os.path.join(BASE_DIR, "thingspeak.key")
@@ -26,6 +32,38 @@ INSERTS = {
     "tsl2591": "INSERT INTO tsl2591_readings (timestamp, lux, visible, infrared) VALUES (?, ?, ?, ?)",
     "soil":    "INSERT INTO soil_moisture_readings (timestamp, raw, percentage) VALUES (?, ?, ?)",
 }
+
+
+def lock_sensors(wait=False):
+    """Δεσμεύει τους αισθητήρες, ώστε να μην τους διαβάζουν δύο προγράμματα μαζί.
+
+    Επιστρέφει None αν τους χρησιμοποιεί ήδη άλλο πρόγραμμα. Η δέσμευση λύνεται μόνη της
+    όταν τελειώσει το πρόγραμμα.
+    """
+    handle = open(__file__)
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        return handle
+    except BlockingIOError:
+        handle.close()
+        return None
+
+
+def load_calibration():
+    """Ό,τι έγραψε το calibrate.py, ή {} αν δεν έχει γίνει βαθμονόμηση."""
+    try:
+        with open(CALIBRATION_FILE) as fh:
+            return json.load(fh)
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        print(f"Το calibration.json δεν διαβάζεται και αγνοείται: {e}")
+        return {}
+
+
+def soil_percent(raw, dry, wet):
+    """Υγρασία εδάφους: στεγνός αισθητήρας = 0%, μέσα σε νερό = 100%."""
+    return max(0, min(100, round(100 * (dry - raw) / (dry - wet))))
 
 
 def read_scd30():
@@ -62,36 +100,45 @@ def find_arduino_port():
     return ports[0] if ports else None
 
 
+def read_soil_lines(port, count):
+    """Διαβάζει έως count έγκυρες γραμμές 'raw,ποσοστό' από το Arduino, ως ζευγάρια αριθμών."""
+    import serial
+    pairs = []
+    with serial.Serial(port, BAUD_RATE, timeout=3) as ser:
+        time.sleep(2)             # το Arduino κάνει reset όταν ανοίγει η θύρα
+        ser.reset_input_buffer()
+        ser.readline()            # πετάμε την πρώτη (πιθανώς ημιτελή) γραμμή
+
+        for _ in range(count * 3):
+            line = ser.readline().decode(errors="ignore").strip()
+            try:
+                raw, pct = map(int, line.split(","))
+            except ValueError:
+                continue          # αγνοούμε ελλιπείς γραμμές
+            pairs.append((raw, pct))
+            if len(pairs) == count:
+                break
+    return pairs
+
+
 def read_soil():
-    """Διαβάζει γραμμές 'raw,ποσοστό' από το Arduino και επιστρέφει (raw, ποσοστό)."""
+    """Επιστρέφει (raw, ποσοστό). Κρατάει τη διάμεσο από SOIL_SAMPLES μετρήσεις."""
     try:
-        import serial
         port = find_arduino_port()
         if not port:
             print("Soil: δεν βρέθηκε Arduino στα USB")
             return None
 
-        raws, pcts = [], []
-        with serial.Serial(port, BAUD_RATE, timeout=3) as ser:
-            time.sleep(2)             # το Arduino κάνει reset όταν ανοίγει η θύρα
-            ser.reset_input_buffer()
-            ser.readline()            # πετάμε την πρώτη (πιθανώς ημιτελή) γραμμή
-
-            for _ in range(SOIL_SAMPLES * 3):
-                line = ser.readline().decode(errors="ignore").strip()
-                try:
-                    raw, pct = map(int, line.split(","))
-                except ValueError:
-                    continue          # αγνοούμε ελλιπείς γραμμές
-                raws.append(raw)
-                pcts.append(pct)
-                if len(raws) == SOIL_SAMPLES:
-                    break
-
-        if not raws:
+        pairs = read_soil_lines(port, SOIL_SAMPLES)
+        if not pairs:
             print("Soil: δεν ελήφθησαν έγκυρα δεδομένα")
             return None
-        return int(statistics.median(raws)), int(statistics.median(pcts))
+
+        raw = int(statistics.median(r for r, _ in pairs))
+        calibration = load_calibration().get("soil")
+        if calibration:
+            return raw, soil_percent(raw, calibration["dry"], calibration["wet"])
+        return raw, int(statistics.median(p for _, p in pairs))
     except Exception as e:
         print(f"Soil error: {e}")
         return None
@@ -130,6 +177,11 @@ def send_to_thingspeak(fields):
 
 
 def main():
+    lock = lock_sensors()
+    if not lock:
+        print("Οι αισθητήρες χρησιμοποιούνται ήδη (π.χ. γίνεται βαθμονόμηση): η μέτρηση παραλείπεται.")
+        return
+
     fields = {}
 
     # SCD30

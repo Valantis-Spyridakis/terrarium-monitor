@@ -1,23 +1,61 @@
 # terrarium-monitor
 Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 
-Μετράει CO₂, θερμοκρασία και υγρασία αέρα (SCD30), φως (TSL2591) και υγρασία
-εδάφους (capacitive αισθητήρας μέσω Arduino), τα αποθηκεύει σε βάση SQLite,
-και τα δείχνει σε ιστοσελίδα με γραφήματα.
+Παρακολούθηση ενός **σφραγισμένου terrarium** σε σχολείο. Κάθε 15 λεπτά ένα Raspberry Pi
+μετράει το CO₂, τη θερμοκρασία και την υγρασία του αέρα, το φως και την υγρασία του
+χώματος. Οι μετρήσεις φαίνονται σε μια ιστοσελίδα pixel art, με ένα terrarium που
+αλλάζει μαζί με τις πραγματικές τιμές.
 
-![Το τεράριουμ με τους αισθητήρες](docs/images/terrarium.jpg)
+Το terrarium δεν χρειάζεται πότισμα, γιατί το νερό ανακυκλώνεται μέσα του. Στα
+γραφήματα φαίνεται πώς ζει: το CO₂ αυξάνεται τη νύχτα και μειώνεται με το φως, χάρη
+στη φωτοσύνθεση.
 
-Αναλυτική τεκμηρίωση (υλικά, συνδεσμολογία, βάση, site, ThingSpeak,
-αντιμετώπιση προβλημάτων): [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)
+![Η αρχική σελίδα του site](docs/images/site-home.png)
+
+![Το terrarium με τους αισθητήρες](docs/images/terrarium.jpg)
+
+**[Αναλυτική τεκμηρίωση](docs/DOCUMENTATION.md)**: υλικά, συνδεσμολογία, 3D μοντέλα,
+βάση δεδομένων, site, ThingSpeak και αντιμετώπιση προβλημάτων.
+
+## Το terrarium
+
+- **Φυτά:** δύο κόκκινες φιτόνιες, φυτό νεύρων, μικρή φτέρη, σελαγινέλλα και βρύα.
+- **Στρώσεις:** χαλίκι στον πυθμένα και χώμα από πάνω.
+- **Φως:** λάμπα LED ενυδρείου.
+- **Αισθητήρες:** SCD30 (CO₂, θερμοκρασία, υγρασία αέρα), TSL2591 (φως) και χωρητικός
+  αισθητήρας υγρασίας εδάφους, που διαβάζεται μέσω Arduino.
 
 ## Η κατασκευή
 
 | | | |
 |---|---|---|
-| <img src="docs/images/sensors-inside.jpg" width="260" alt="Ο SCD30 μέσα στο τεράριουμ"> | <img src="docs/images/arduino-and-breadboard.jpg" width="260" alt="Arduino και breadboard πάνω στο καπάκι"> | <img src="docs/images/scd30-enclosure.jpg" width="260" alt="Ο SCD30 στη θήκη του"> |
-| Ο SCD30 στη θήκη του, πάνω στον κορμό | Arduino Uno και breadboard με T-Cobbler στο καπάκι | Ο SCD30 μέσα στη 3D εκτυπωμένη θήκη με σχισμές αερισμού |
+| <img src="docs/images/sensors-inside.jpg" width="260" alt="Το σπιτάκι των αισθητήρων μέσα στο terrarium"> | <img src="docs/images/arduino-and-breadboard.jpg" width="260" alt="Arduino και breadboard πάνω στο καπάκι"> | <img src="docs/images/scd30-enclosure.jpg" width="260" alt="Ο SCD30 στο σπιτάκι"> |
+| Το σπιτάκι με τους αισθητήρες αέρα και φωτός, πάνω στον κορμό | Arduino Uno και breadboard με T-Cobbler στο καπάκι | Το σπιτάκι (3D εκτύπωση): κάτω ο SCD30, με σχισμές αερισμού |
 | <img src="docs/images/tsl2591-enclosure-back.jpg" width="260" alt="Ο TSL2591 από πίσω"> | <img src="docs/images/tsl2591-enclosure-window.jpg" width="260" alt="Το παράθυρο του TSL2591"> | |
-| Ο TSL2591X βιδωμένος στη θήκη του | Το παράθυρο του αισθητήρα φωτός, σφραγισμένο με κόλλα | |
+| Ο TSL2591X βιδωμένος στη σκεπή, από κάτω | Η σκεπή από πάνω: το παράθυρο του αισθητήρα φωτός, σφραγισμένο με κόλλα | |
+
+## Το site
+
+| | | |
+|---|---|---|
+| <img src="docs/images/site-charts.png" width="380" alt="Γραφήματα στο θέμα Νύχτα"> | <img src="docs/images/site-phone.png" width="170" alt="Το site στο κινητό"> | <img src="docs/images/site-gameboy.png" width="170" alt="Το θέμα Game Boy"> |
+| Γραφήματα με μεγέθυνση, σύγκριση και αρχεία CSV | Στο κινητό | Θέμα Game Boy |
+
+*(Οι εικόνες έχουν δοκιμαστικά δεδομένα.)*
+
+- Η σκηνή δείχνει τις πραγματικές τιμές: λάμπα, βρεγμένο χώμα, σταγόνες στο τζάμι.
+- Κάθε μέτρηση έχει μια σύντομη εξήγηση: τι είναι και γιατί αλλάζει.
+- Ημέρες χωρίς προβλήματα, με ημερολόγιο και με το τι έγινε κάθε φορά.
+- Περιγραφή, φροντίδα και ιδανικές συνθήκες για κάθε φυτό.
+- Ρεκόρ μετρήσεων και επιτεύγματα.
+- Τα γραφικά σχεδιάζονται στον browser του επισκέπτη, οπότε το Pi (1 GB RAM) δεν επιβαρύνεται.
+- Δουλεύει και χωρίς internet, αφού όλα βρίσκονται στο Pi.
+
+Τα όρια και τα φυτά αλλάζουν στο [`web/config.py`](web/config.py).
+
+Υπεύθυνος του site και προγραμματιστής: **Χρυσοβαλάντης Σπυριδάκης** ·
+[Μετρήσεις στο ThingSpeak](https://thingspeak.mathworks.com/channels/3625538) ·
+[Αναφορά προβλήματος](https://github.com/Valantis-Spyridakis/terrarium-monitor/issues/new)
 
 ## Φάκελοι
 
@@ -26,8 +64,12 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 | `arduino/moisture/` | Κώδικας για το Arduino (αισθητήρας εδάφους → USB) |
 | `scripts/read_sensors.py` | Διαβάζει όλους τους αισθητήρες και γράφει στη βάση |
 | `scripts/setup_db.py` | Φτιάχνει τη βάση και τους πίνακες |
-| `web/` | Η ιστοσελίδα (Flask) στη θύρα 5000 |
+| `scripts/calibrate.py` | Βαθμονόμηση των αισθητήρων, με οδηγίες |
+| `web/` | Η ιστοσελίδα (Flask) στη θύρα 5000. Όρια και φυτά στο `web/config.py` |
+| `enclosure/` | Το σπιτάκι των αισθητήρων για 3D εκτύπωση (STL) |
 | `systemd/` | Ρυθμίσεις για αυτόματη εκκίνηση (τις εγκαθιστά το `install.sh`) |
+| `docs/` | Τεκμηρίωση και εικόνες |
+| `install.sh` | Εγκατάσταση με μία εντολή |
 | `database/` | Η βάση `terrarium.db`. Φτιάχνεται στην εγκατάσταση, δεν ανεβαίνει στο GitHub |
 
 ## Εγκατάσταση σε καινούριο Raspberry Pi
@@ -54,41 +96,32 @@ sudo reboot
 - το site στο `http://<ip-του-pi>:5000`,
 - μέτρηση των αισθητήρων κάθε 15 λεπτά.
 
-Για άλλο διάστημα μέτρησης: `READ_EVERY=10min ./install.sh`.
+Για άλλο διάστημα μέτρησης: `READ_EVERY=10min ./install.sh`. Το θυμάται και στις
+επόμενες ενημερώσεις.
 
 ### Arduino
 Ανέβασε το `arduino/moisture/moisture.ino` με το Arduino IDE και σύνδεσε
-το Arduino στο Pi με USB. Αν αλλάξεις αισθητήρα, ξαναβάλε τις τιμές
-βαθμονόμησης `WET_VALUE` και `DRY_VALUE`.
+το Arduino στο Pi με USB.
 
-### Συνδεσμολογία (I2C, όλα στα ίδια pins)
+### Βαθμονόμηση
 
-| Αισθητήρας | Pi |
-|---|---|
-| VCC | 3.3V (pin 1) |
-| GND | GND (pin 6) |
-| SDA | GPIO2 (pin 3) |
-| SCL | GPIO3 (pin 5) |
+```bash
+cd ~/terrarium-monitor && .venv/bin/python scripts/calibrate.py
+```
 
-Έλεγχος: `i2cdetect -y 1` πρέπει να δείχνει `29` (TSL2591) και `61` (SCD30).
+Δίνει οδηγίες βήμα-βήμα για το CO₂, τη θερμοκρασία και την υγρασία εδάφους. Στο τέλος
+κλείνει την αυτόματη βαθμονόμηση του SCD30, που δεν ταιριάζει σε σφραγισμένο terrarium.
+[Περισσότερα](docs/DOCUMENTATION.md#64-βαθμονόμηση-scriptscalibratepy)
 
-Αν το SCD30 δίνει σφάλματα, πρόσθεσε στο `/boot/firmware/config.txt` τη γραμμή
-`dtparam=i2c_arm_baudrate=10000` και κάνε επανεκκίνηση.
+### Συνδεσμολογία
+Ο SCD30 και ο TSL2591 συνδέονται στα ίδια 4 pins του Pi (I2C, **μόνο 3.3V**) και ο
+αισθητήρας εδάφους στο Arduino. Οι πίνακες με τα pins και οι έλεγχοι είναι στην
+[τεκμηρίωση](docs/DOCUMENTATION.md#3-συνδεσμολογία).
 
 ## ThingSpeak (προβολή από έξω)
 Μετά από κάθε μέτρηση το `read_sensors.py` στέλνει τις τιμές στο κανάλι ThingSpeak,
-ώστε να φαίνονται από οπουδήποτε χωρίς να ανοίξει το Pi στο internet.
-
-| Field | Τιμή |
-|---|---|
-| 1 | CO2 (ppm) |
-| 2 | Θερμοκρασία (°C) |
-| 3 | Υγρασία αέρα (%) |
-| 4 | Φως (lux) |
-| 5 | Visible |
-| 6 | Infrared |
-| 7 | Έδαφος raw |
-| 8 | Υγρασία εδάφους (%) |
+ώστε να φαίνονται από οπουδήποτε χωρίς να ανοίξει το Pi στο internet. Τι περιέχει κάθε
+field γράφεται στην [τεκμηρίωση](docs/DOCUMENTATION.md#9-thingspeak).
 
 Το `install.sh` ζητάει το **Write API Key** και το αποθηκεύει στο αρχείο
 `thingspeak.key`, που δεν ανεβαίνει ποτέ στο GitHub. Αν δεν δοθεί κλειδί,
@@ -108,7 +141,7 @@ journalctl -u terrarium-read -n 20
 cd ~/terrarium-monitor && git pull && ./install.sh
 ```
 
-Η τελευταία φέρνει τις αλλαγές από το GitHub και ξαναστήνει τις υπηρεσίες
+Η τελευταία φέρνει τις αλλαγές από το GitHub και εγκαθιστά ξανά τις υπηρεσίες
 χωρίς να πειράξει τη βάση.
 
 Για **αυτόματη ενημέρωση κάθε νύχτα** από το GitHub:
@@ -118,5 +151,15 @@ cd ~/terrarium-monitor && AUTO_UPDATE=1 ./install.sh
 ```
 
 ## Μεταφορά των μετρήσεων από παλιό Pi
-Αντέγραψε το αρχείο `database/terrarium.db` από το παλιό Pi στον φάκελο
-`~/terrarium-monitor/database/` του καινούριου, πριν τρέξεις το `install.sh`.
+Μετά το `git clone` και πριν από το `install.sh`, φτιάξε τον φάκελο της βάσης:
+
+```bash
+mkdir -p ~/terrarium-monitor/database
+```
+
+Αντέγραψε εκεί το `database/terrarium.db` από το παλιό Pi.
+[Αναλυτικά βήματα](docs/DOCUMENTATION.md#μεταφορά-σε-νέο-pi)
+
+## Άδεια
+Το project διατίθεται με την άδεια [MIT](LICENSE). Οι γραμματοσειρές Handjet και Press
+Start 2P έχουν άδεια SIL OFL (`web/static/fonts/`).

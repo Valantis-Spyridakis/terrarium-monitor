@@ -2,282 +2,166 @@
 <html lang="el">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Terrarium Monitor</title>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Terrarium</title>
+  <link rel="preload" href="{{ asset('fonts/handjet-greek-500-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
   <style>
-    :root {
-      --bg:#070d07; --surface:#0d1a0e; --border:#1e3520; --accent:#2ecc5a;
-      --text:#e4efe5; --muted:#6b8f6e;
-      --co2:#fbbf24; --temp:#f87171; --hum:#60a5fa; --lux:#fde68a; --soil:#a78bfa;
-    }
-    * { margin:0; padding:0; box-sizing:border-box; }
-    body { background:var(--bg); color:var(--text); font-family:'Space Grotesk',sans-serif; min-height:100vh; padding:2rem; }
-
-    /* Header */
-    .header { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;
-              margin-bottom:1.5rem; padding-bottom:1rem; border-bottom:1px solid var(--border); }
-    .header-left { display:flex; align-items:center; gap:.75rem; }
-    h1 { font-size:1.4rem; font-weight:600; letter-spacing:.1em; text-transform:uppercase; }
-    .live-dot { width:8px; height:8px; background:var(--accent); border-radius:50%; animation:breathe 2.5s ease-in-out infinite; }
-    .live-dot.paused { background:var(--muted); animation:none; }
-    @keyframes breathe { 0%,100%{box-shadow:0 0 0 0 rgba(46,204,90,.5);} 50%{box-shadow:0 0 0 7px rgba(46,204,90,0);} }
-    @media (prefers-reduced-motion: reduce) { .live-dot { animation:none; } }
-    .last-updated { font-family:'JetBrains Mono',monospace; font-size:.72rem; color:var(--muted); }
-
-    /* Range controls */
-    .controls { display:flex; flex-wrap:wrap; gap:.75rem 1.25rem; align-items:center; margin-bottom:.6rem; }
-    .presets { display:flex; gap:.4rem; flex-wrap:wrap; }
-    button, input { font-family:'JetBrains Mono',monospace; font-size:.75rem; color:var(--text);
-                    background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:.5rem .8rem; }
-    button { cursor:pointer; }
-    button:hover { border-color:var(--accent); }
-    button.active { background:var(--accent); border-color:var(--accent); color:#04110a; font-weight:600; }
-    :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-    .custom { display:flex; gap:.4rem; align-items:center; flex-wrap:wrap; color:var(--muted); font-size:.75rem; }
-    input[type=datetime-local] { color-scheme:dark; }
-    .range-info { font-family:'JetBrains Mono',monospace; font-size:.72rem; color:var(--muted); margin-bottom:1.5rem; min-height:1.1em; }
-
-    /* Cards */
-    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem; margin-bottom:1.5rem; }
-    .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.2rem 1.3rem; }
-    .card-label { font-size:.8rem; font-weight:600; margin-bottom:.6rem; }
-    .card-value { font-family:'JetBrains Mono',monospace; font-size:2.1rem; font-weight:600; line-height:1; }
-    .card-unit { font-family:'JetBrains Mono',monospace; font-size:.75rem; color:var(--muted); margin:.2rem 0 .8rem; }
-    .card-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:.3rem; font-family:'JetBrains Mono',monospace;
-                  font-size:.68rem; color:var(--muted); border-top:1px solid var(--border); padding-top:.6rem; }
-    .card-stats b { display:block; color:var(--text); font-weight:600; font-size:.78rem; }
-
-    /* Charts */
-    .charts { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
-    @media (max-width:760px) { .charts { grid-template-columns:1fr; } body { padding:1rem; } }
-    .chart-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.2rem 1.3rem; min-width:0; }
-    .chart-card.wide { grid-column:1 / -1; }
-    .chart-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; }
-    .chart-title { font-size:.85rem; font-weight:600; color:var(--text); }
-    .csv { font-family:'JetBrains Mono',monospace; font-size:.7rem; color:var(--muted); text-decoration:none;
-           border:1px solid var(--border); border-radius:6px; padding:.25rem .5rem; }
-    .csv:hover { color:var(--accent); border-color:var(--accent); }
-    .chart-wrap { position:relative; height:220px; }
-    .hint { margin-top:1.2rem; font-size:.75rem; color:var(--muted); }
+    {%- for family, file, weight in [('Handjet', 'handjet', 500), ('Handjet', 'handjet', 700), ('Press Start 2P', 'press-start-2p', 400)] %}
+    @font-face{font-family:'{{ family }}';font-weight:{{ weight }};font-display:swap;unicode-range:U+0370-03FF;src:url({{ asset('fonts/%s-greek-%s-normal.woff2' % (file, weight)) }}) format('woff2')}
+    @font-face{font-family:'{{ family }}';font-weight:{{ weight }};font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+2191,U+2193,U+2212;src:url({{ asset('fonts/%s-latin-%s-normal.woff2' % (file, weight)) }}) format('woff2')}
+    {%- endfor %}
   </style>
+  <link rel="stylesheet" href="{{ asset('css/style.css') }}">
+  <script>
+    // Πριν ζωγραφιστεί η σελίδα, ώστε να μην αναβοσβήνει με λάθος θέμα
+    (() => {
+      let t = null;
+      try { t = JSON.parse(localStorage.getItem('terrarium') || '{}').theme; } catch (e) { /* χωρίς αποθήκευση */ }
+      document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day');
+    })();
+  </script>
 </head>
 <body>
 
-<div class="header">
-  <div class="header-left">
-    <div class="live-dot" id="dot"></div>
-    <h1>Terrarium Monitor</h1>
+<header class="top">
+  <a class="brand" href="#arxiki"><i class="ic i-soil"></i><h1>Terrarium</h1></a>
+  <nav class="tabs" aria-label="Σελίδες">
+    <a href="#arxiki"><i class="gl g-home"></i><span>Αρχική</span></a>
+    <a href="#grafimata"><i class="gl g-chart"></i><span>Γραφήματα</span></a>
+    <a href="#fyta"><i class="gl g-leaf"></i><span>Φυτά</span></a>
+    <a href="#rekor"><i class="gl g-trophy"></i><span>Ρεκόρ</span></a>
+    <a href="#systima"><i class="gl g-gear"></i><span>Σύστημα</span></a>
+  </nav>
+  <div class="tools">
+    <button class="btn square" id="theme" type="button"><i class="gl"></i></button>
+    <button class="btn square" id="kiosk" type="button" title="Πλήρης οθόνη" aria-label="Πλήρης οθόνη"><i class="gl g-full"></i></button>
   </div>
-  <div class="last-updated" id="ts">—</div>
-</div>
+</header>
 
-<div class="controls">
-  <div class="presets" id="presets">
-    <button data-h="1">1 ώρα</button>
-    <button data-h="6">6 ώρες</button>
-    <button data-h="24" class="active">24 ώρες</button>
-    <button data-h="168">7 ημέρες</button>
-    <button data-h="720">30 ημέρες</button>
-    <button data-h="0">Όλα</button>
-  </div>
-  <div class="custom">
-    <label for="from">Από</label><input type="datetime-local" id="from">
-    <label for="to">έως</label><input type="datetime-local" id="to">
-    <button id="apply">Εφαρμογή</button>
-    <button id="reset" hidden>Επαναφορά</button>
-  </div>
-</div>
-<div class="range-info" id="info"></div>
+<p class="alert" id="alert" role="alert" hidden></p>
 
-<div class="cards" id="cards"></div>
-<div class="charts" id="charts"></div>
-
-<p class="hint">Σύρε πάνω σε ένα γράφημα για zoom σε συγκεκριμένο διάστημα· όλα τα γραφήματα φορτώνουν ξανά με μεγαλύτερη ακρίβεια. Κλικ στο υπόμνημα κρύβει μια καμπύλη.</p>
-
-<script>
-  const GRID = 'rgba(30,53,32,0.9)', TICK = '#6b8f6e';
-  const MONO = { family: 'JetBrains Mono', size: 10 };
-  const AX = { ticks: { color: TICK, font: MONO }, grid: { color: GRID } };
-
-  // Κάρτες τρεχουσών τιμών
-  const CARDS = [
-    { src:'scd30', k:'co2',         label:'CO₂',             unit:'ppm', color:'--co2',  dec:0 },
-    { src:'scd30', k:'temperature', label:'Θερμοκρασία',     unit:'°C',  color:'--temp', dec:1 },
-    { src:'scd30', k:'humidity',    label:'Υγρασία αέρα',    unit:'%',   color:'--hum',  dec:1 },
-    { src:'tsl',   k:'lux',         label:'Φως',             unit:'lux', color:'--lux',  dec:1 },
-    { src:'soil',  k:'percentage',  label:'Υγρασία εδάφους', unit:'%',   color:'--soil', dec:0 },
-  ];
-
-  // Γραφήματα
-  const CHARTS = [
-    { id:'co2',  title:'CO₂ (ppm)', src:'scd30', wide:true,
-      series:[{ k:'co2', label:'CO₂ ppm', color:'#fbbf24', fill:true }] },
-    { id:'th',   title:'Θερμοκρασία & υγρασία αέρα', src:'scd30',
-      series:[{ k:'temperature', label:'Θερμοκρασία °C', color:'#f87171', axis:'y' },
-              { k:'humidity',    label:'Υγρασία %',      color:'#60a5fa', axis:'y1' }] },
-    { id:'lux',  title:'Φως (lux)', src:'tsl',
-      series:[{ k:'lux', label:'Lux', color:'#fde68a', fill:true }] },
-    { id:'soil', title:'Υγρασία εδάφους (%)', src:'soil', wide:true,
-      series:[{ k:'percentage', label:'Υγρασία εδάφους %', color:'#a78bfa', fill:true }] },
-  ];
-
-  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  const pad = n => String(n).padStart(2, '0');
-  const fmt = ms => { const d = new Date(ms);
-    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
-  const parse = ts => new Date(ts.replace(' ', 'T')).getTime();
-  const num = (v, d) => v == null ? '—' : (+v).toFixed(d);
-
-  // State: ή κυλιόμενο διάστημα (hours) ή σταθερό (from/to σε ms)
-  const state = { hours: 24, from: null, to: null, lastHours: 24 };
-  let loading = false;
-
-  // ---------- Build DOM ----------
-  document.getElementById('cards').innerHTML = CARDS.map((c, i) => `
-    <div class="card">
-      <div class="card-label" style="color:var(${c.color})">${c.label}</div>
-      <div class="card-value" id="cv${i}" style="color:var(${c.color})">—</div>
-      <div class="card-unit">${c.unit}</div>
-      <div class="card-stats">
-        <span>min<b id="cmin${i}">—</b></span><span>μέσος<b id="cavg${i}">—</b></span><span>max<b id="cmax${i}">—</b></span>
+<main>
+  <!-- Αρχική -->
+  <section class="view" id="v-arxiki">
+    <div class="stage panel">
+      <div class="scene">
+        <canvas id="scene" aria-hidden="true"></canvas>
+        <div id="spots"></div>
+        <div class="hud">
+          <div class="clock" id="clock"></div>
+          <button class="btn" id="kiosk-off" type="button">Έξοδος</button>
+        </div>
       </div>
-    </div>`).join('');
-
-  document.getElementById('charts').innerHTML = CHARTS.map(c => `
-    <div class="chart-card ${c.wide ? 'wide' : ''}">
-      <div class="chart-head">
-        <div class="chart-title">${c.title}</div>
-        <a class="csv" id="csv-${c.id}" href="#" download>CSV</a>
+      <div class="dialog">
+        <canvas id="portrait" width="18" height="15" aria-hidden="true"></canvas>
+        <div class="dialog-text">
+          <b id="say-title"></b>
+          <p aria-hidden="true"><span id="say"></span><span id="say-rest"></span></p>
+          <p class="sr" id="say-live" aria-live="polite"></p>
+        </div>
+        <div class="dialog-actions">
+          <a class="btn" id="say-link" hidden></a>
+          <button class="btn main" id="say-next" type="button">Επόμενο <i class="gl g-next"></i></button>
+        </div>
       </div>
-      <div class="chart-wrap"><canvas id="c-${c.id}"></canvas></div>
-    </div>`).join('');
+    </div>
+    <div class="fresh">
+      <span id="fresh-text">Φόρτωση των μετρήσεων…</span>
+      <span class="blocks" id="fresh-bar" aria-hidden="true"></span>
+      <span id="fresh-next"></span>
+    </div>
+    <a class="calm panel" id="calm" href="#rekor" hidden></a>
+    <div class="cards" id="cards"></div>
+  </section>
 
-  // ---------- Charts ----------
-  const charts = {};
-  CHARTS.forEach(c => {
-    const dual = c.series.some(s => s.axis === 'y1');
-    charts[c.id] = new Chart(document.getElementById('c-' + c.id), {
-      type: 'line',
-      data: { datasets: c.series.map(s => ({
-        label: s.label, borderColor: s.color, yAxisID: s.axis || 'y', data: [],
-        backgroundColor: s.color + '14', fill: !!s.fill,
-        borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, tension: 0.3,
-      })) },
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false,
-        interaction: { intersect: false, mode: 'index' },
-        plugins: {
-          legend: { labels: { color: TICK, font: MONO, boxWidth: 10 } },
-          zoom: { zoom: {
-            mode: 'x',
-            drag: { enabled: true, backgroundColor: 'rgba(46,204,90,0.15)', borderColor: '#2ecc5a', borderWidth: 1 },
-            onZoomComplete: ({ chart }) => onZoom(chart),
-          } },
-        },
-        scales: {
-          x: { ...AX, type: 'time',
-               time: { tooltipFormat: 'dd/MM/yyyy HH:mm',
-                       displayFormats: { minute:'HH:mm', hour:'dd/MM HH:mm', day:'dd/MM', month:'MMM yyyy' } } },
-          y: { ...AX, position: 'left' },
-          ...(dual ? { y1: { position: 'right', ticks: { color: TICK, font: MONO }, grid: { drawOnChartArea: false } } } : {}),
-        },
-      },
-    });
-  });
+  <!-- Γραφήματα -->
+  <section class="view" id="v-grafimata" hidden>
+    <div class="controls">
+      <div class="group" id="presets" role="group" aria-label="Διάστημα">
+        <button class="btn" type="button" data-h="6">6 ώρες</button>
+        <button class="btn" type="button" data-h="24">24 ώρες</button>
+        <button class="btn" type="button" data-h="168">7 ημέρες</button>
+        <button class="btn" type="button" data-h="720">30 ημέρες</button>
+        <button class="btn" type="button" data-h="0">Όλα</button>
+      </div>
+      <div class="group" role="group" aria-label="Μετακίνηση στον χρόνο">
+        <button class="btn square" type="button" data-act="prev" title="Προηγούμενο διάστημα" aria-label="Προηγούμενο διάστημα"><i class="gl g-prev"></i></button>
+        <button class="btn square" type="button" data-act="next" title="Επόμενο διάστημα" aria-label="Επόμενο διάστημα"><i class="gl g-next"></i></button>
+        <button class="btn square" type="button" data-act="in" title="Μεγέθυνση" aria-label="Μεγέθυνση"><i class="gl g-plus"></i></button>
+        <button class="btn square" type="button" data-act="out" title="Σμίκρυνση" aria-label="Σμίκρυνση"><i class="gl g-minus"></i></button>
+        <button class="btn square" type="button" data-act="reset" title="Επαναφορά στο αρχικό διάστημα" aria-label="Επαναφορά στο αρχικό διάστημα"><i class="gl g-reset"></i></button>
+      </div>
+      <button class="btn" type="button" id="ghost" aria-pressed="false" title="Σύγκριση με το αμέσως προηγούμενο διάστημα"><i class="gl g-ghost"></i> Σύγκριση</button>
+      <details>
+        <summary class="btn"><i class="gl g-table"></i> Επιλογή ημερομηνιών</summary>
+        <form class="group custom" id="custom">
+          <label>Από <input type="datetime-local" id="from" required></label>
+          <label>έως <input type="datetime-local" id="to" required></label>
+          <button class="btn" type="submit">Εμφάνιση</button>
+        </form>
+      </details>
+    </div>
+    <p class="info" id="info"></p>
+    <div class="charts" id="charts"></div>
+    <p class="info"><span class="mouse">Σύρε με το ποντίκι πάνω σε ένα γράφημα για να μεγεθύνεις το διάστημα που σε ενδιαφέρει.</span><span class="touch">Σύρε το δάχτυλό σου πάνω σε ένα γράφημα για να δεις τις τιμές.</span> Οι σκούρες ζώνες δείχνουν τη νύχτα, από τη δύση έως την ανατολή του ήλιου. Όπου η γραμμή διακόπτεται, δεν υπάρχουν μετρήσεις.</p>
 
-  // ---------- Data loading ----------
-  function queryString() {
-    return state.from
-      ? `from=${encodeURIComponent(fmt(state.from))}&to=${encodeURIComponent(fmt(state.to))}`
-      : `hours=${state.hours}`;
-  }
+    <div class="panel box">
+      <div class="box-head">
+        <h2>Μέσος όρος ανά ώρα</h2>
+        <div class="group" id="heat-pick" role="group" aria-label="Μέτρηση"></div>
+      </div>
+      <p>Κάθε γραμμή είναι μία από τις 14 τελευταίες ημέρες και κάθε τετράγωνο μία ώρα της. Όσο πιο έντονο είναι το χρώμα, τόσο υψηλότερος είναι ο μέσος όρος εκείνης της ώρας.</p>
+      <div class="heat" id="heat"></div>
+      <div class="heat-legend" id="heat-legend"></div>
+    </div>
+  </section>
 
-  function bucketText(s) {
-    if (s <= 1) return 'κάθε μέτρηση';
-    if (s < 60) return `μέσος όρος ανά ${s} δλ`;
-    if (s < 3600) return `μέσος όρος ανά ${Math.round(s/60)} λεπτά`;
-    return `μέσος όρος ανά ${(s/3600).toFixed(1)} ώρες`;
-  }
+  <!-- Φυτά -->
+  <section class="view" id="v-fyta" hidden>
+    <div class="plants" id="plants"></div>
+    <p class="info">Οι ιδανικές συνθήκες είναι ενδεικτικές και βασίζονται σε γενικές οδηγίες φροντίδας. Αλλάζουν στο αρχείο <code>web/config.py</code>.</p>
+  </section>
 
-  async function load() {
-    if (loading) return;
-    loading = true;
-    try {
-      const d = await fetch('/api/history?' + queryString()).then(r => r.json());
-      const from = parse(d.range.from), to = parse(d.range.to);
+  <!-- Ρεκόρ -->
+  <section class="view" id="v-rekor" hidden>
+    <div class="cols">
+      <div class="panel box"><h2>Ρεκόρ μετρήσεων</h2><div id="records"></div></div>
+      <div class="panel box"><h2>Ημέρες χωρίς προβλήματα</h2><div id="calm-log"></div></div>
+    </div>
+    <div class="panel box"><h2>Επιτεύγματα <span id="badge-count"></span></h2><div class="badges" id="badges"></div></div>
+  </section>
 
-      CHARTS.forEach(c => {
-        const ch = charts[c.id];
-        c.series.forEach((s, i) => {
-          ch.data.datasets[i].data = d.data[c.src].map(r => ({ x: parse(r.timestamp), y: r[s.k] }));
-        });
-        ch.options.scales.x.min = from;
-        ch.options.scales.x.max = to;
-        ch.update();
-        document.getElementById('csv-' + c.id).href = `/api/export/${c.src}?` + queryString();
-      });
+  <!-- Σύστημα -->
+  <section class="view" id="v-systima" hidden>
+    <div class="cols">
+      <div class="panel box"><h2>Raspberry Pi</h2><div id="pi"></div></div>
+      <div class="panel box"><h2>Αισθητήρες</h2><div id="sensors"></div></div>
+    </div>
+    <div class="panel box">
+      <h2>Ρυθμίσεις</h2>
+      <p>Οι ρυθμίσεις ισχύουν μόνο σε αυτή τη συσκευή. Μέσα στα ιδανικά όρια η ένδειξη είναι πράσινη, μέσα στα ανεκτά κίτρινη και έξω από αυτά κόκκινη. Για να αλλάξουν τα όρια για όλους τους επισκέπτες, πρέπει να αλλάξει το αρχείο <code>web/config.py</code>.</p>
+      <div class="settings">
+        <fieldset id="set-theme"><legend>Εμφάνιση</legend></fieldset>
+        <fieldset id="set-motion"><legend>Κίνηση στην εικόνα</legend></fieldset>
+      </div>
+      <form id="limits"></form>
+    </div>
+  </section>
+</main>
 
-      CARDS.forEach((c, i) => {
-        const latest = d.latest[c.src] || {}, st = (d.stats[c.src] || {})[c.k] || {};
-        document.getElementById('cv' + i).textContent   = num(latest[c.k], c.dec);
-        document.getElementById('cmin' + i).textContent = num(st.min, c.dec);
-        document.getElementById('cavg' + i).textContent = num(st.avg, c.dec);
-        document.getElementById('cmax' + i).textContent = num(st.max, c.dec);
-      });
+<footer class="foot">
+  <p>Υπεύθυνος του site και προγραμματιστής: <b>Χρυσοβαλάντης Σπυριδάκης</b></p>
+  <nav aria-label="Σύνδεσμοι του έργου">
+    <a class="btn" href="https://github.com/Valantis-Spyridakis/terrarium-monitor" target="_blank" rel="noopener"><i class="gl g-code"></i> GitHub</a>
+    <a class="btn" href="https://thingspeak.mathworks.com/channels/3625538" target="_blank" rel="noopener"><i class="gl g-chart"></i> ThingSpeak</a>
+    <a class="btn" href="https://github.com/Valantis-Spyridakis/terrarium-monitor/issues/new" target="_blank" rel="noopener"><i class="gl g-bug"></i> Αναφορά προβλήματος</a>
+  </nav>
+</footer>
 
-      document.getElementById('from').value = fmt(from).slice(0, 16).replace(' ', 'T');
-      document.getElementById('to').value   = fmt(to).slice(0, 16).replace(' ', 'T');
-      document.getElementById('info').textContent =
-        `${d.range.from.slice(0,16)} → ${d.range.to.slice(0,16)} · ${bucketText(d.range.bucket)}` +
-        (state.from ? ' · σταθερό διάστημα' : ' · αυτόματη ανανέωση κάθε λεπτό');
-      document.getElementById('ts').textContent = 'Ανανέωση ' + new Date().toLocaleTimeString('el');
-      document.getElementById('dot').classList.toggle('paused', !!state.from);
-      document.getElementById('reset').hidden = !state.from;
-    } catch (e) {
-      console.error(e);
-      document.getElementById('info').textContent = 'Σφάλμα φόρτωσης δεδομένων — έλεγξε ότι τρέχει το app.py.';
-    } finally {
-      loading = false;
-    }
-  }
-
-  // ---------- Interactions ----------
-  function setPreset(h) {
-    state.hours = state.lastHours = h;
-    state.from = state.to = null;
-    document.querySelectorAll('#presets button').forEach(b => b.classList.toggle('active', +b.dataset.h === h));
-    load();
-  }
-
-  function setCustom(from, to) {
-    if (!(to - from >= 60000)) return;   // τουλάχιστον 1 λεπτό
-    state.from = Math.round(from);
-    state.to = Math.round(to);
-    document.querySelectorAll('#presets button').forEach(b => b.classList.remove('active'));
-    load();
-  }
-
-  function onZoom(chart) {
-    const { min, max } = chart.scales.x;
-    if (!(max - min >= 60000)) { load(); return; }   // πολύ μικρό διάστημα: επαναφορά
-    setCustom(min, max);
-  }
-
-  document.getElementById('presets').addEventListener('click', e => {
-    if (e.target.dataset.h !== undefined) setPreset(+e.target.dataset.h);
-  });
-  document.getElementById('apply').addEventListener('click', () => {
-    const f = document.getElementById('from').value, t = document.getElementById('to').value;
-    if (f && t) setCustom(new Date(f).getTime(), new Date(t).getTime());
-  });
-  document.getElementById('reset').addEventListener('click', () => setPreset(state.lastHours));
-
-  load();
-  setInterval(() => { if (!state.from) load(); }, 60000);   // αυτόματη ανανέωση μόνο στα κυλιόμενα διαστήματα
-</script>
+<script id="config" type="application/json">{{ config|tojson }}</script>
+<script src="{{ asset('js/sprites.js') }}" defer></script>
+<script src="{{ asset('js/scene.js') }}" defer></script>
+<script src="{{ asset('js/charts.js') }}" defer></script>
+<script src="{{ asset('js/app.js') }}" defer></script>
 </body>
 </html>

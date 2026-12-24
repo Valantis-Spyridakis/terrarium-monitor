@@ -227,3 +227,6 @@ __marimo__/
 
 # ThingSpeak Write API Key (stays on the Pi)
 thingspeak.key
+
+# Sensor calibration (stays on the Pi)
+calibration.json
