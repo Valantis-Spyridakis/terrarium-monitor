@@ -192,7 +192,7 @@ const Scene = (() => {
     add.forEach(([x, y]) => b.set(x, y, color));
   }
 
-  /** Κορμός, θήκη του SCD30, πέτρες, φελλός, αισθητήρας εδάφους. */
+  /** Κορμός, πέτρες, φελλός. */
   function drawHardscape(b) {
     const R = rng(12);
     const log = new Buf(W, H);
@@ -208,26 +208,6 @@ const Scene = (() => {
     log.stamp(['.kk.', 'knnk', 'knkk', '.kk.'], { k: '#5e4933', n: '#8b7255' }, cx - 34, 113);
     outline(log, '#4b3a29');
     b.d.set(blend(b.d, log.d));
-
-    // θήκη SCD30
-    b.stamp([
-      '....kkkkkkkkkkkkkk....',
-      '..kkwwwwwwwwwwwwwwkk..',
-      '.kwwwwwwwwwwwwwwwwwwk.',
-      'kwwwwwwwwwwwwwwwwwwwsk',
-      'kwwwwwwwwwwwwwwwwwwssk',
-      '.kssssssssssssssssssk.',
-      '..kkkkkkkkkkkkkkkkkk..',
-      '..kwwwwwwwwwwwwwwwsk..',
-      '..kwwwwwkkkkkkkkwwsk..',
-      '..kwwwwwwwwwwwwwwwsk..',
-      '..kwLwwwkkkkkkkkwwsk..',
-      '..kwwwwwwwwwwwwwwwsk..',
-      '..kwwwwwkkkkkkkkwwsk..',
-      '..kwwwwwwwwwwwwwwssk..',
-      '..kssssssssssssssssk..',
-      '..kkkkkkkkkkkkkkkkkk..'],
-      { k: '#59646b', w: '#f7f8f4', s: '#cbd3d4', L: '#8a969b' }, cx + 4, 84);
 
     // λευκή πέτρα
     const stones = new Buf(W, H);
@@ -275,26 +255,35 @@ const Scene = (() => {
     return dst;
   }
 
-  /** Καλώδια που κατεβαίνουν από το καπάκι, και η θήκη του TSL2591. */
-  function drawCables(b) {
+  /** Καλώδια που κατεβαίνουν από το καπάκι, και το σπιτάκι των αισθητήρων πάνω στον κορμό:
+      κάτω ο SCD30 με τις σχισμές, στη σκεπή ο TSL2591 με το στρογγυλό παράθυρο προς τα πάνω. */
+  function drawSensors(b) {
     const cable = (x0, y0, qx, qy, x1, y1, c, hi) => { b.curve(x0, y0, qx, qy, x1, y1, c); if (hi) b.curve(x0 + 1, y0, qx + 1, qy, x1 + 1, y1, hi); };
-    cable(cx + 8, 60, cx - 14, 78, cx + 12, 85, '#1c1c20', '#33343c');
-    cable(cx + 14, 60, cx + 2, 74, cx + 16, 84, '#1c1c20', '#33343c');
     cable(cx + 22, 60, cx + 78, 80, cx + 56, 108, '#2c2430', null);
     cable(cx + 21, 60, cx + 76, 80, cx + 55, 108, '#a83a34', null);
-    // TSL2591: μαύρη πλακέτα πίσω από στρογγυλό παράθυρο
-    cable(cx - 34, 60, cx - 38, 66, cx - 40, 70, '#1c1c20', '#33343c');
+    cable(cx + 6, 60, cx - 12, 76, cx + 5, 92, '#1c1c20', '#33343c');
+    cable(cx + 15, 60, cx + 4, 76, cx + 5, 92, '#1c1c20', '#33343c');
+    b.curve(cx + 1, 86, cx + 1, 92, cx + 7, 94, '#d8574a'); b.curve(cx, 87, cx, 94, cx + 7, 95, '#3b5fb8');
     b.stamp([
-      '.kkkkkkkkkkk.',
-      'kwwwwwwwwwwsk',
-      'kwwwkkkkkwwsk',
-      'kwwkbbbcbkwsk',
-      'kwwkbbyybkwsk',
-      'kwwkbbyybkwsk',
-      'kwwkcbbbbkwsk',
-      'kwwwkkkkkwwsk',
-      'kwsssssssssSk',
-      '.kkkkkkkkkkk.'], { k: '#59646b', w: '#f7f8f4', s: '#cbd3d4', S: '#aeb8ba', b: '#24344a', c: '#5f86a8', y: '#e8c65a' }, cx - 46, 69);
+      '.....kkkkkkkkkkkkkk.....',
+      '...kkwwwwwwwwwwwwwwkk...',
+      '..kwwwwwwkkkkkkwwwwwwk..',
+      '.kwwwwwwkbccbbbkwwwwwwk.',
+      '.kwwwwwwkbcbbbbkwwwwwwk.',
+      'kwwwwwwwwkkkkkkwwwwwwwsk',
+      'kwwwwwwwwwwwwwwwwwwwwssk',
+      'kwwwwwwwwwwwwwwwwwwwsssk',
+      '.kssssssssssssssssssssk.',
+      '..kkkkkkkkkkkkkkkkkkkk..',
+      '..kwwwwwwwwwwwwwwwwssk..',
+      '..kwwwwwwwkkkkkkkkwssk..',
+      '..kwLwwwwwwwwwwwwwwssk..',
+      '..kwwwwwwwkkkkkkkkwssk..',
+      '..kwwwwwwwwwwwwwwwwssk..',
+      '..kwwwwwwwkkkkkkkkwssk..',
+      '..kwwwwwwwwwwwwwwwwssk..',
+      '..kssssssssssssssssssk..',
+      '..kkkkkkkkkkkkkkkkkkkk..'], { k: '#59646b', w: '#f7f8f4', s: '#cbd3d4', L: '#8a969b', b: '#24344a', c: '#8fc0dc' }, cx + 4, 82);
   }
 
   /** Μπροστινό τζάμι, βάση, καπάκι με Raspberry Pi και Arduino, λάμπα. */
@@ -364,7 +353,7 @@ const Scene = (() => {
     layersKey = key;
     const back0 = new Buf(W, H), mid = new Buf(W, H), moss = new Buf(W, H), top = new Buf(W, H);
     drawRoom(back0, day); drawInside(back0); drawMoss(back0, MOSS_BACK);
-    drawHardscape(mid); drawMossOnWood(mid); drawCables(mid);
+    drawHardscape(mid); drawMossOnWood(mid); drawSensors(mid);
     drawProbe(moss); drawMoss(moss, MOSS_FRONT);
     SPORES.forEach(([dx, up, h]) => spore(moss, cx + dx, Math.round(groundFront(cx + dx)) - up, h, state.dry));
     drawFront(top);
@@ -499,7 +488,7 @@ const Scene = (() => {
         dot(x - 1, y, 'rgba(214,240,110,0.35)', 3, 1); dot(x, y - 1, 'rgba(214,240,110,0.35)', 1, 3); dot(x, y, '#f6ffb0');
       }
     }
-    // LED: Raspberry Pi, Arduino, και στη θήκη του SCD30 το χρώμα της κατάστασης του CO₂
+    // LED: Raspberry Pi, Arduino, και στο σπιτάκι των αισθητήρων το χρώμα της κατάστασης του CO₂
     dot(cx - 18, 50, !moving || frame % 11 < 7 ? '#8dff6a' : '#1f5b30');
     dot(cx + 30, 47, !moving || frame % 5 < 2 ? '#ffe14a' : '#8a6a1c');
     dot(cx + 8, 94, state.co2Color || '#8a969b', 2, 2);

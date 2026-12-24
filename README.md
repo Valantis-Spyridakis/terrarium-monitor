@@ -19,10 +19,10 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 
 | | | |
 |---|---|---|
-| <img src="docs/images/sensors-inside.jpg" width="260" alt="Ο SCD30 μέσα στο τεράριουμ"> | <img src="docs/images/arduino-and-breadboard.jpg" width="260" alt="Arduino και breadboard πάνω στο καπάκι"> | <img src="docs/images/scd30-enclosure.jpg" width="260" alt="Ο SCD30 στη θήκη του"> |
-| Ο SCD30 στη θήκη του, πάνω στον κορμό | Arduino Uno και breadboard με T-Cobbler στο καπάκι | Ο SCD30 μέσα στη 3D εκτυπωμένη θήκη με σχισμές αερισμού |
+| <img src="docs/images/sensors-inside.jpg" width="260" alt="Το σπιτάκι των αισθητήρων μέσα στο τεράριουμ"> | <img src="docs/images/arduino-and-breadboard.jpg" width="260" alt="Arduino και breadboard πάνω στο καπάκι"> | <img src="docs/images/scd30-enclosure.jpg" width="260" alt="Ο SCD30 στο σπιτάκι"> |
+| Το σπιτάκι με τους αισθητήρες αέρα και φωτός, πάνω στον κορμό | Arduino Uno και breadboard με T-Cobbler στο καπάκι | Το σπιτάκι (3D εκτύπωση): κάτω ο SCD30, με σχισμές αερισμού |
 | <img src="docs/images/tsl2591-enclosure-back.jpg" width="260" alt="Ο TSL2591 από πίσω"> | <img src="docs/images/tsl2591-enclosure-window.jpg" width="260" alt="Το παράθυρο του TSL2591"> | |
-| Ο TSL2591X βιδωμένος στη θήκη του | Το παράθυρο του αισθητήρα φωτός, σφραγισμένο με κόλλα | |
+| Ο TSL2591X βιδωμένος στη σκεπή, από κάτω | Η σκεπή από πάνω: το παράθυρο του αισθητήρα φωτός, σφραγισμένο με κόλλα | |
 
 ## Το site
 
