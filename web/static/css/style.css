@@ -166,6 +166,8 @@ main { flex: 1; width: 100%; max-width: 1272px; margin: 0 auto; padding: 20px 16
 
 .dialog { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 14px 18px; min-height: 112px; border-top: var(--u) solid var(--frame); }
 canvas.frog { width: 72px; height: auto; }
+.speaker { display: grid; justify-items: center; gap: 4px; }   /* ο βάτραχος με το όνομά του από κάτω */
+.speaker b { font-size: 19px; line-height: 1; }
 .dialog-text { min-width: 0; }
 .dialog-text p { font-size: 23px; line-height: 1.25; max-width: 70ch; text-wrap: pretty; }
 #say-title { color: var(--muted); font-size: 19px; }
@@ -360,6 +362,7 @@ legend { font-weight: 700; margin-bottom: 6px; }
 .kiosk .scene { display: grid; place-content: center; min-height: 0; }
 .kiosk .dialog { min-height: 0; padding: 10px 18px; }
 .kiosk .dialog-text p { max-width: none; }
+.kiosk .speaker { grid-auto-flow: column; align-items: center; gap: 14px; }   /* το όνομα δίπλα, για να μη μικραίνει η σκηνή */
 [data-holiday] .kiosk canvas.frog { width: 54px; }   /* με το καπέλο ψηλώνει, και αλλιώς θα μίκραινε η σκηνή */
 .kiosk .cards { gap: 0; background: var(--ink); }
 .kiosk .card { margin: 4px; box-shadow: none; }
@@ -423,5 +426,6 @@ legend { font-weight: 700; margin-bottom: 6px; }
   .heat td { height: 16px; border-width: 0; }
   .kiosk { padding-bottom: 0; }
   .kiosk main { height: auto; }
+  .kiosk .speaker { grid-auto-flow: row; gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
