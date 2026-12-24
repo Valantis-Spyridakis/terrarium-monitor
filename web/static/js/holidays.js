@@ -673,8 +673,8 @@ const Holidays = (() => {
       spots: [FLAG, { x: 111, y: 107, w: 34, h: 40, label: 'Δάφνινο στεφάνι', say: ['Το δάφνινο στεφάνι', 'Στις εθνικές επετείους αφήνουμε δάφνινα στεφάνια στα μνημεία, για να τιμήσουμε όσους αγωνίστηκαν. Η δάφνη είναι αειθαλής, δηλαδή κρατάει τα φύλλα της όλο τον χρόνο.'] },
         { x: 112, y: 148, w: 32, h: 22, label: 'Τύμπανο', say: ['Το τύμπανο', 'Δίνει τον ρυθμό στις παρελάσεις, ώστε όλοι να βαδίζουν με το ίδιο βήμα.'] }],
       wall(b, { cx }) { flagLine(b, cx); flagpole(b, cx - 140, 169); laurel(b, cx + 128, 123, 13); drum(b, cx + 128, 170); },
-      hat: { x: 0, y: -5, pal: { g: '#e8b23a', G: '#8a5c14', l: '#ffe89a', y: '#ffffff' },
-        rows: ['..l............l..', '.lgG..l....l..Ggl.', '.gGl.lgG..Ggl.lGg.', 'lgGgglGgGGgGlggGgl', '.gGlgGgGyyGgGglGg.', '..GgGGgG..GgGGgG..'] },
+      hat: { x: 1, y: -8, pal: { k: '#26220f', h: '#b9ac66', a: '#978b4b', d: '#484120', D: '#756b38', b: BLUE, w: WHITE },   // δίκοχο
+        rows: ['...kk...........', '..khhkkk........', '..khhhhhkkk.....', '.kdhhhhhhhhkkk..', '.kaddhhhhhhhhak.', 'khaaadddhhhhhaak', 'khbbbaaadddhhaDk', 'khbwbaaaaaadddDk', 'kabbbaaaaaaaaDDk', '.kkkkkkkkkkkkkk.'] },
     },
   ];
 
