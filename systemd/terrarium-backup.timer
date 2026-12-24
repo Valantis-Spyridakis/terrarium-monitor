@@ -1,0 +1,9 @@
+[Unit]
+Description=Terrarium: back up the database every night, before the automatic update
+
+[Timer]
+OnCalendar=*-*-* 03:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

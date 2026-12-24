@@ -231,5 +231,8 @@ thingspeak.key
 # Sensor calibration (stays on the Pi)
 calibration.json
 
+# USB backup settings (stay on the Pi)
+backup.json
+
 # Public site build (scripts/build_public.py)
 /_site/

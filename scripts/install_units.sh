@@ -12,7 +12,9 @@ USER_NAME="$1"
 INTERVAL="$2"
 AUTO="${3:-}"
 
-units=(terrarium-web.service terrarium-read.service terrarium-read.timer)
+# Τα αντίγραφα ασφαλείας εγκαθίστανται πάντα, αλλά τα ενεργοποιεί το backup.py, αφού επιλεγεί USB.
+units=(terrarium-web.service terrarium-read.service terrarium-read.timer
+       terrarium-backup.service terrarium-backup.timer)
 [[ "$AUTO" == "auto" ]] && units+=(terrarium-update.service terrarium-update.timer)
 
 for u in "${units[@]}"; do
