@@ -182,9 +182,9 @@
     { id: 'frog', x: -31, y: 98, w: 20, h: 17, label: 'Βάτραχος' },
     plantSpot('selaginella', -96, 82, 42, 24), plantSpot('selaginella', 64, 86, 32, 26), plantSpot('fern', -54, 78, 22, 26),
     plantSpot('fittonia', 28, 66, 34, 34), plantSpot('fittonia', -83, 106, 53, 24), plantSpot('nerve', 4, 101, 52, 30),
-    plantSpot('moss', -96, 130, 62, 16), plantSpot('moss', 6, 131, 51, 15),
-    { id: 'probe', x: 57, y: 110, w: 9, h: 26, label: 'Αισθητήρας εδάφους' },
+    plantSpot('moss', -96, 130, 62, 16), plantSpot('moss', 6, 131, 45, 15),
     { id: 'soil', x: -96, y: 147, w: 192, h: 23, label: 'Χώμα και χαλίκι' },
+    { id: 'probe', x: 52, y: 130, w: 13, h: 31, label: 'Αισθητήρας εδάφους' },
   ];
   function layoutSpots({ cx, unit }) {
     $('spots').replaceChildren(...SPOTS.map(s => {
@@ -258,7 +258,7 @@
       lamp: () => ['Λάμπα', `Αυτή τη στιγμή μετράμε ${v('lux')} lux. ${reading(metric('lux')).judged == null ? '' : `Το τελευταίο 24ωρο είχαμε ${num(store.latest.light_hours, 1)} ώρες φως.`}`, link('lux')],
       tsl: () => ['Αισθητήρας φωτός TSL2591', `Είναι στη σκεπή, στο σπιτάκι των αισθητήρων, και βλέπει τη λάμπα από το στρογγυλό παράθυρο. Τώρα δείχνει ${v('lux')} lux.`, link('lux')],
       scd30: () => ['Αισθητήρας αέρα SCD30', `Είναι στο ίδιο σπιτάκι, κάτω από τον αισθητήρα φωτός, και ο αέρας μπαίνει από τις σχισμές. Μετράει CO2 (${v('co2')} ppm), θερμοκρασία (${v('temperature')} °C) και υγρασία (${v('humidity')}%). Το λαμπάκι αλλάζει χρώμα με το CO2.`, link('co2')],
-      probe: () => ['Αισθητήρας εδάφους', `Μετράει πόσο νερό έχει το χώμα γύρω του: ${v('percentage')}%. Μιλάει στο Raspberry Pi μέσω του Arduino.`, link('percentage')],
+      probe: () => ['Αισθητήρας εδάφους', `Είναι μπηγμένος στο χώμα ως τη λευκή γραμμή του και μετράει πόσο νερό έχει γύρω του: ${v('percentage')}%. Μιλάει στο Raspberry Pi μέσω του Arduino.`, link('percentage')],
       soil: () => ['Χώμα και χαλίκι', `Το σκούρο χώμα είναι το βρεγμένο. Φτάνει ως το ${v('percentage')}% του ύψους, όσο δείχνει ο αισθητήρας.`, link('percentage')],
       pi: () => ['Raspberry Pi', `Κάθε ${span(interval())} διαβάζει τους αισθητήρες, γράφει τις τιμές στη βάση και σου στέλνει αυτή τη σελίδα.`, { href: '#systima', text: 'Κατάσταση' }],
       arduino: () => ['Arduino', 'Το Raspberry Pi δεν έχει αναλογικές εισόδους. Το Arduino διαβάζει τον αισθητήρα εδάφους και του στέλνει την τιμή με USB.', null],

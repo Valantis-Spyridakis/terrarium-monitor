@@ -231,8 +231,8 @@ const Scene = (() => {
 
   // Βρύα: [x από το κέντρο, μισό πλάτος, ύψος, πόσα pixels πιο πίσω από το μπροστινό τζάμι]
   const MOSS_BACK = [[-60, 14, 6, 18], [6, 16, 6, 18], [62, 15, 6, 18], [-86, 11, 8, 11], [-34, 13, 7, 12], [24, 13, 7, 11], [52, 11, 7, 10], [88, 9, 8, 10]];
-  const MOSS_FRONT = [[-72, 11, 8, 1], [-88, 9, 13, 0], [-52, 8, 6, 0], [15, 9, 9, 0], [29, 9, 6, 0], [48, 11, 11, 0], [91, 7, 12, 0]];
-  const SPORES = [[-91, 11, 6], [-86, 11, 7], [12, 7, 6], [17, 8, 5], [44, 9, 6], [50, 10, 7], [90, 10, 6]];   // [x, πόσο ψηλά ξεκινάει, ύψος]
+  const MOSS_FRONT = [[-72, 11, 8, 1], [-88, 9, 13, 0], [-52, 8, 6, 0], [15, 9, 9, 0], [29, 9, 6, 0], [43, 9, 11, 0], [66, 4, 4, 0], [91, 7, 12, 0]];
+  const SPORES = [[-91, 11, 6], [-86, 11, 7], [12, 7, 6], [17, 8, 5], [40, 9, 6], [45, 10, 7], [90, 10, 6]];   // [x, πόσο ψηλά ξεκινάει, ύψος]
   function drawMoss(b, mounds) {
     mounds.forEach(([dx, half, h, away], i) => mossMound(b, cx + dx, x => groundFront(x) + 2 - away, half, h, 40 + i * 7 + away, state.dry));
   }
@@ -242,12 +242,35 @@ const Scene = (() => {
     mossMound(b, cx + 1, x => 119 + Math.abs(x - cx - 1) * 0.6, 8, 3, 90, state.dry);
   }
 
-  /** Αισθητήρας εδάφους (capacitive), καρφωμένος στο χώμα. */
+  /** Αισθητήρας εδάφους (capacitive), μπηγμένος στο χώμα ως τη λευκή γραμμή του: η κεφαλή με τον σύνδεσμο
+      προεξέχει, και η λάμα με τη μύτη φαίνεται μέσα στο χώμα από το μπροστινό τζάμι. */
   function drawProbe(b) {
-    const x = cx + 58;
-    b.curve(x + 2, 113, x + 1, 106, x - 3, 101, '#a83a34'); b.curve(x + 3, 113, x + 2, 106, x - 2, 101, '#2c2430');
-    b.rect(x, 116, 6, 24, '#1d1f26'); b.rect(x, 116, 1, 24, '#4a4f5c'); b.rect(x + 1, 112, 4, 4, '#f4f4ee');
-    b.rect(x + 2, 120, 1, 16, '#d9b24a'); b.rect(x + 4, 120, 1, 16, '#d9b24a');
+    const x = cx + 53, ground = Math.round(groundFront(cx + 58)), R = rng(23);
+    b.curve(x + 5, ground - 9, x + 7, 112, x + 2, 101, '#2c2430'); b.curve(x + 4, ground - 9, x + 6, 112, x + 1, 101, '#a83a34');
+    const probe = [
+      '...kkkkk...',
+      '..kwwwwwk..',
+      '..kwwwwwk..',
+      'ooooooooooo',
+      'odddddddddo',
+      'odccddsdsdo',
+      'odccddddddo',
+      'oddddsdsddo',
+      'odddddddddo',
+      '.odddddddo.',
+      '.odddddddo.',
+      'odddddddddo',
+      'owwwwwwwwwo',
+      'odgdgdgdgdo',
+      ...Array(8).fill('odgdgdgdgdo'),
+      '.odgdgdgdo.',
+      '..odgdgdo..',
+      '...odgdo...',
+      '....odo....',
+      '.....o.....'];
+    b.stamp(probe, { k: '#8d8f88', w: '#f4f4ee', o: '#79859a', d: '#262b36', c: '#0f1116', s: '#c9ccc4', g: '#e3b94c' }, x, ground - 9);
+    // λίγο χώμα κολλημένο πάνω στη λάμα
+    for (let y = ground + 5; y < ground + 20; y++) for (let i = 0; i < 11; i++) if (b.has(x + i, y) && R() < (i < 1 || i > 9 ? 0.12 : 0.06)) b.set(x + i, y, '#32241c');
   }
 
   function blend(dst, src) {
