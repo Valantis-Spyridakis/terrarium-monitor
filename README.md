@@ -1,23 +1,23 @@
 # terrarium-monitor
 Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 
-Παρακολούθηση ενός **σφραγισμένου τεραρίου** σε σχολείο. Κάθε 15 λεπτά ένα Raspberry Pi
+Παρακολούθηση ενός **σφραγισμένου terrarium** σε σχολείο. Κάθε 15 λεπτά ένα Raspberry Pi
 μετράει το CO₂, τη θερμοκρασία και την υγρασία του αέρα, το φως και την υγρασία του
-χώματος. Οι μετρήσεις φαίνονται σε μια ιστοσελίδα pixel art, με ένα τεράριουμ που
+χώματος. Οι μετρήσεις φαίνονται σε μια ιστοσελίδα pixel art, με ένα terrarium που
 αλλάζει μαζί με τις πραγματικές τιμές.
 
-Το τεράριουμ δεν χρειάζεται πότισμα, γιατί το νερό ανακυκλώνεται μέσα του. Στα
+Το terrarium δεν χρειάζεται πότισμα, γιατί το νερό ανακυκλώνεται μέσα του. Στα
 γραφήματα φαίνεται πώς ζει: το CO₂ αυξάνεται τη νύχτα και μειώνεται με το φως, χάρη
 στη φωτοσύνθεση.
 
 ![Η αρχική σελίδα του site](docs/images/site-home.png)
 
-![Το τεράριουμ με τους αισθητήρες](docs/images/terrarium.jpg)
+![Το terrarium με τους αισθητήρες](docs/images/terrarium.jpg)
 
 **[Αναλυτική τεκμηρίωση](docs/DOCUMENTATION.md)**: υλικά, συνδεσμολογία, 3D μοντέλα,
 βάση δεδομένων, site, ThingSpeak και αντιμετώπιση προβλημάτων.
 
-## Το τεράριουμ
+## Το terrarium
 
 - **Φυτά:** δύο κόκκινες φιτόνιες, φυτό νεύρων, μικρή φτέρη, σελαγινέλλα και βρύα.
 - **Στρώσεις:** χαλίκι στον πυθμένα και χώμα από πάνω.
@@ -29,7 +29,7 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 
 | | | |
 |---|---|---|
-| <img src="docs/images/sensors-inside.jpg" width="260" alt="Το σπιτάκι των αισθητήρων μέσα στο τεράριουμ"> | <img src="docs/images/arduino-and-breadboard.jpg" width="260" alt="Arduino και breadboard πάνω στο καπάκι"> | <img src="docs/images/scd30-enclosure.jpg" width="260" alt="Ο SCD30 στο σπιτάκι"> |
+| <img src="docs/images/sensors-inside.jpg" width="260" alt="Το σπιτάκι των αισθητήρων μέσα στο terrarium"> | <img src="docs/images/arduino-and-breadboard.jpg" width="260" alt="Arduino και breadboard πάνω στο καπάκι"> | <img src="docs/images/scd30-enclosure.jpg" width="260" alt="Ο SCD30 στο σπιτάκι"> |
 | Το σπιτάκι με τους αισθητήρες αέρα και φωτός, πάνω στον κορμό | Arduino Uno και breadboard με T-Cobbler στο καπάκι | Το σπιτάκι (3D εκτύπωση): κάτω ο SCD30, με σχισμές αερισμού |
 | <img src="docs/images/tsl2591-enclosure-back.jpg" width="260" alt="Ο TSL2591 από πίσω"> | <img src="docs/images/tsl2591-enclosure-window.jpg" width="260" alt="Το παράθυρο του TSL2591"> | |
 | Ο TSL2591X βιδωμένος στη σκεπή, από κάτω | Η σκεπή από πάνω: το παράθυρο του αισθητήρα φωτός, σφραγισμένο με κόλλα | |
@@ -110,7 +110,7 @@ cd ~/terrarium-monitor && .venv/bin/python scripts/calibrate.py
 ```
 
 Δίνει οδηγίες βήμα-βήμα για το CO₂, τη θερμοκρασία και την υγρασία εδάφους. Στο τέλος
-κλείνει την αυτόματη βαθμονόμηση του SCD30, που δεν ταιριάζει σε σφραγισμένο τεράριουμ.
+κλείνει την αυτόματη βαθμονόμηση του SCD30, που δεν ταιριάζει σε σφραγισμένο terrarium.
 [Περισσότερα](docs/DOCUMENTATION.md#64-βαθμονόμηση-scriptscalibratepy)
 
 ### Συνδεσμολογία

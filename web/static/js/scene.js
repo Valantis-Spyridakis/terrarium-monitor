@@ -1,12 +1,12 @@
 'use strict';
-/* Η σκηνή του τεραρίου. Ζωγραφίζεται σε μικρό canvas (~180 pixels ύψος) και μεγεθύνεται.
+/* Η σκηνή του terrarium. Ζωγραφίζεται σε μικρό canvas (~180 pixels ύψος) και μεγεθύνεται.
    Ό,τι δείχνει βγαίνει από τις μετρήσεις:
      φως → η λάμπα · υγρασία αέρα → σταγόνες και ομίχλη στο τζάμι · CO₂ → φυσαλίδες
      χώμα → μέχρι πού είναι βρεγμένο, και αν φυτά και βρύα είναι ζωηρά · ώρα → ο ουρανός στο παράθυρο */
 const Scene = (() => {
   const { Buf, rng, rgb, mix, dither, BAYER, frog, plant, mossMound, spore } = Sprites;
   const H = 184, MIN_W = 214;
-  const HALF = 98;                      // μισό πλάτος του τεραρίου
+  const HALF = 98;                      // μισό πλάτος του terrarium
   const LID_BACK = 46, LID_FRONT = 60, BASE = 170;
 
   let canvas, ctx, W = 320, cx = 160;
@@ -16,7 +16,7 @@ const Scene = (() => {
   let drops = [], motes = [];
   let onLayout = () => {};
 
-  // ---------- Σχήμα τεραρίου: «φασόλι», όπως το πραγματικό ----------
+  // ---------- Σχήμα terrarium: «φασόλι», όπως το πραγματικό ----------
 
   /** Η καμπύλη της μπροστινής πλευράς: μπαίνει προς τα μέσα στη μέση και στρογγυλεύει στις άκρες. */
   function front(x, y, dent = 5, round = 9) {
@@ -71,7 +71,7 @@ const Scene = (() => {
     b.rect(0, 177, W, H - 177, '#b58a5c'); b.rect(0, 177, W, 1, '#7a5638');
     const R = rng(9);
     for (let i = 0; i < W / 5; i++) { const x = R() * W, y = 179 + R() * 5; b.line(x, y, x + 4 + R() * 9, y, '#9d744a'); }
-    // σκιά του τεραρίου πάνω στο τραπέζι
+    // σκιά του terrarium πάνω στο τραπέζι
     for (let x = cx - HALF; x <= cx + HALF; x++) {
       const y0 = Math.round(front(x, BASE, 5, 10)) + 1;
       for (let y = y0; y < y0 + 5; y++) if (y < 177 && dither(x, y, 0.8 - (y - y0) / 6)) b.set(x, y, '#a89878');
@@ -564,7 +564,7 @@ const Scene = (() => {
     let scale = Math.max(1, Math.floor(width / least));
     const full = document.body.classList.contains('kiosk'), room = full ? box.height : Math.max(280, window.innerHeight * 0.64);
     scale = Math.max(1, Math.min(scale, Math.floor(room * dpr / H)));
-    if (!full && width / scale > 440) scale++;   // σε χαμηλές οθόνες: καλύτερα λίγο ψηλότερη σκηνή παρά μικρό τεράριουμ
+    if (!full && width / scale > 440) scale++;   // σε χαμηλές οθόνες: καλύτερα λίγο ψηλότερη σκηνή παρά μικρό terrarium
     W = Math.ceil(width / scale); cx = Math.floor(W / 2);
     canvas.width = W; canvas.height = H;
     canvas.style.width = W * scale / dpr + 'px'; canvas.style.height = H * scale / dpr + 'px';
