@@ -1,4 +1,4 @@
-"""Αντίγραφα ασφαλείας της βάσης σε USB, με οδηγίες στο τερματικό.
+"""Αντίγραφα ασφαλείας της βάσης και της βαθμονόμησης σε USB, με οδηγίες στο τερματικό.
 
     sudo .venv/bin/python scripts/backup.py            μενού
     sudo .venv/bin/python scripts/backup.py setup      κατευθείαν μία επιλογή:
@@ -25,6 +25,9 @@ from pathlib import Path
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.environ.get("TERRARIUM_DB", os.path.join(BASE_DIR, "database", "terrarium.db"))
+
+# Βαθμονόμηση: τη γράφει το calibrate.py. Μπορεί να μην υπάρχει.
+CALIBRATION_FILE = os.path.join(BASE_DIR, "calibration.json")
 
 # Ποιο USB διάλεξε ο χρήστης (δεν ανεβαίνει στο GitHub)
 CONFIG_FILE = os.path.join(BASE_DIR, "backup.json")
@@ -189,6 +192,26 @@ def copy_database(target):
                               "δεν άλλαξαν. Μπορεί να έχει πρόβλημα το USB ή η βάση.")
 
 
+def copy_calibration(folder):
+    """Αντιγράφει το calibration.json, αν υπάρχει. Στο USB μένει μόνο το πιο πρόσφατο."""
+    try:
+        with open(CALIBRATION_FILE, "rb") as fh:
+            data = fh.read()
+        json.loads(data)
+    except FileNotFoundError:
+        return False      # δεν έχει γίνει βαθμονόμηση: ό,τι υπάρχει ήδη στο USB μένει
+    except (OSError, ValueError) as e:
+        print(f"Το calibration.json δεν διαβάζεται και δεν αντιγράφηκε: {e}")
+        return False
+    target = os.path.join(folder, "calibration.json")
+    with open(target + ".tmp", "wb") as fh:
+        fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(target + ".tmp", target)
+    return True
+
+
 def remove_old_copies(folder, newest):
     """Κρατάει ένα αντίγραφο για καθεμία από τις τελευταίες KEEP_DAYS ημέρες και ένα για κάθε μήνα.
 
@@ -232,6 +255,7 @@ def make_backup(device):
                 now += timedelta(seconds=1)
             os.rename(temporary, os.path.join(folder, name))
             remove_old_copies(folder, name)
+            calibration = copy_calibration(folder)
             os.sync()
         except (BackupError, OSError, sqlite3.Error) as e:
             try:
@@ -242,6 +266,8 @@ def make_backup(device):
                 raise
             raise BackupError(f"Το αντίγραφο δεν γράφτηκε στο USB: {e}")
     print(f"Το αντίγραφο αποθηκεύτηκε στο USB: {FOLDER}/{name} ({size_text(size)})")
+    if calibration:
+        print(f"Μαζί αντιγράφηκε και η βαθμονόμηση: {FOLDER}/calibration.json")
 
 
 # ---------- Επιλογές ----------
@@ -285,8 +311,8 @@ def setup():
     print(f"""
 Αντίγραφα ασφαλείας σε USB
 
-Κάθε νύχτα η βάση με τις μετρήσεις θα αντιγράφεται στο USB που θα διαλέξεις, στον φάκελο
-{FOLDER}. Τα υπόλοιπα αρχεία του USB δεν πειράζονται.""")
+Κάθε νύχτα η βάση με τις μετρήσεις και η βαθμονόμηση θα αντιγράφονται στο USB που θα
+διαλέξεις, στον φάκελο {FOLDER}. Τα υπόλοιπα αρχεία του USB δεν πειράζονται.""")
     while device := choose_usb():
         print(f"\nΓράφω το πρώτο αντίγραφο στο {device['name']}…")
         try:
