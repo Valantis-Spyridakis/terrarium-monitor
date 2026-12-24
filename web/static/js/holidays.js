@@ -8,6 +8,13 @@ const Holidays = (() => {
   // ---------- Ημερολόγιο ----------
 
   const day = (year, month, date) => new Date(year, month - 1, date);
+  /** Κυριακή του Ορθόδοξου Πάσχα: αλγόριθμος του Meeus για το Ιουλιανό ημερολόγιο, συν 13 ημέρες. Ισχύει για τα έτη 1900 έως 2099. */
+  function easter(year) {
+    const d = (19 * (year % 19) + 15) % 30, e = (2 * (year % 4) + 4 * (year % 7) - d + 34) % 7;
+    return day(year, Math.floor((d + e + 114) / 31), (d + e + 114) % 31 + 14);
+  }
+  /** Τόσες ημέρες πριν ή μετά το Πάσχα. */
+  const fromEaster = (year, days) => { const e = easter(year); return day(year, e.getMonth() + 1, e.getDate() + days); };
 
   // ---------- Εργαλεία για τα στολίδια ----------
 
@@ -175,7 +182,360 @@ const Holidays = (() => {
     });
   }
 
+  // ---------- Κοινά για τις ανοιξιάτικες γιορτές ----------
+
+  const PETALS = ['#ffffff', '#e4543c', '#f093c0', '#ffd24a', '#9a6fd0'];
+  const core = petal => petal === '#ffffff' ? '#ffc02e' : petal === '#e4543c' ? '#2a1a16' : '#fff3bd';
+  function flower(b, x, y, petal, big = true) {   // x, y: κέντρο
+    const pal = { p: petal, q: mix(petal, '#33211a', 0.22), c: core(petal) };
+    if (big) b.stamp(['.p.p.', 'ppppq', '.pcq.', 'ppqpq', '.p.q.'], pal, x - 2, y - 2);
+    else b.stamp(['.p.', 'pcq', '.q.'], pal, x - 1, y - 1);
+  }
+  /** Κλαδί με λουλούδια πάνω στη λάμπα του terrarium. */
+  function vine(b, cx, colors) {
+    const R = rng(15), y = x => 31 + 3 * Math.sin((x - cx) / 15);
+    for (let x = cx - 92; x <= cx + 92; x++) {
+      b.set(x, y(x), '#2f6a2c');
+      if (R() < 0.5) { const up = R() < 0.5 ? -1 : 1, c = R() < 0.5 ? '#4f9a3a' : '#7cc45a'; b.set(x, y(x) + up, c); b.set(x + 1, y(x) + up * 2, c); }
+    }
+    for (let x = cx - 88, i = 0; x <= cx + 90; x += 11, i++) flower(b, x, Math.round(y(x)) + (i % 2 ? 1 : -1), colors[i % colors.length]);
+  }
+  /** Ανθισμένοι λόφοι στο παράθυρο. */
+  function meadow(b, x0, y0, w, h, light) {
+    const R = rng(52);
+    for (let i = 0; i < 46; i++) { const x = R() * w, y = h - 3 - R() * 13; b.set(x0 + x, y0 + y, mix(PETALS[Math.floor(R() * 4)], '#15233a', (1 - light) * 0.7)); }
+  }
+  /** Χρωματιστά σημαιάκια πάνω στη λάμπα. */
+  function pennants(b, cx, colors) {
+    b.rect(cx - 93, 28, 187, 1, '#5e4933');
+    for (let i = -8; i <= 8; i++) {
+      const c = colors[(i + 40) % colors.length], x = cx + i * 11;
+      for (let j = 0; j < 8; j++) { const half = 4 - Math.floor(j / 2); b.rect(x - half, 29 + j, half * 2 + 1, 1, j ? c : mix(c, '#ffffff', 0.35)); b.set(x + half, 29 + j, mix(c, '#000000', 0.25)); }
+    }
+  }
+  const PARTY = ['#e4543c', '#ffd24a', '#4aa3e8', '#7bd06a', '#c77be0'];
+
+  // ---------- Τριών Ιεραρχών ----------
+
+  const LETTERS = { 'Α': '.###.|#...#|#...#|#####|#...#|#...#|#...#', 'Β': '####.|#...#|#...#|####.|#...#|#...#|####.', 'Γ': '#####|#....|#....|#....|#....|#....|#....', 'Δ': '..#..|..#..|.#.#.|.#.#.|#...#|#...#|#####',
+    'Ε': '#####|#....|#....|####.|#....|#....|#####', 'Ζ': '#####|....#|...#.|..#..|.#...|#....|#####', 'Η': '#...#|#...#|#...#|#####|#...#|#...#|#...#', 'Θ': '.###.|#...#|#...#|#.#.#|#...#|#...#|.###.' };
+  /** Τα πρώτα γράμματα της αλφαβήτας, σε καρτέλες που κρέμονται από κορδόνι. */
+  function alphabet(b, cx) {
+    string(b, cx - 96, cx + 64, 2, 40, 4, '#8b7255', 20, (x, y, i) => {
+      const color = ['#b3473a', '#3f6f9c', '#4f7f4a', '#7a5a96'][i % 4];
+      b.rect(x - 5, y + 1, 11, 13, '#33211a'); b.rect(x - 4, y + 2, 9, 11, '#fff8e6'); b.rect(x - 4, y + 12, 9, 1, '#dcccb0'); b.rect(x, y, 1, 3, '#d9a441');
+      Object.values(LETTERS)[i % 8].split('|').forEach((row, j) => [...row].forEach((c, k) => { if (c === '#') b.set(x - 2 + k, y + 4 + j, color); }));
+    });
+  }
+  function bookPile(b, x, y) {
+    [['#b3473a', 40, 0], ['#3f6f9c', 34, 2], ['#d9a441', 38, -2], ['#4f7f4a', 30, 1], ['#7a5a96', 33, -1]].forEach(([c, w, dx], i) => {
+      const x0 = x - (w >> 1) + dx, y0 = y - (i + 1) * 8;
+      b.rect(x0, y0, w, 8, '#33211a'); b.rect(x0 + 1, y0 + 1, w - 2, 6, c); b.rect(x0 + 1, y0 + 1, w - 2, 1, mix(c, '#ffffff', 0.3));
+      const open = i % 2 ? x0 + 1 : x0 + w - 5; b.rect(open, y0 + 2, 4, 4, '#f3e6c0'); b.rect(open, y0 + 4, 4, 1, '#cdbb8d');
+      b.rect(i % 2 ? x0 + w - 7 : x0 + 5, y0 + 1, 2, 6, '#f3e6c0');
+    });
+    b.stamp(['......nn...', '.....n.ggg.', '..kkknkkgg.', '.krrrnrrrk.', 'krwrrrrrrRk', 'krwrrrrrrRk', 'krrrrrrrrRk', 'krrrrrrrRRk', '.krrrrrRRk.', '..kkkkkkk..'], { k: '#5a1712', r: '#e4543c', R: '#a3241f', w: '#ffd9cf', n: '#5a3620', g: '#4f9a3a' }, x - 6, y - 50);
+  }
+  function owl(b, x, y) {
+    b.stamp([
+      '..kk..............kk..',
+      '..knkkkkkkkkkkkkkknk..',
+      '..knnnnnnnnnnnnnnnnk..',
+      '..knnwwwwnnnnwwwwnnk..',
+      '.knnwwwwwwnnwwwwwwnnk.',
+      '.knwwwkkwwnnwwkkwwwnk.',
+      '.knwwkkkkwyywkkkkwwnk.',
+      '.knwwkkokwyywkokkwwnk.',
+      '.knnwwkkwwyywwkkwwnnk.',
+      '.knnnwwwwnyynwwwwnnnk.',
+      '.kNnnnnnnnnnnnnnnnnNk.',
+      '.kNNntttttttttttnnNNk.',
+      '.kNNnttnttnttnttnnNNk.',
+      '.kNNnttttttttttttnNNk.',
+      '.kNNntnttnttnttntnNNk.',
+      '..kNNttttttttttttNNk..',
+      '..kNNntntttnttntnNNk..',
+      '...kNNnttttttttnNNk...',
+      '....kkNnnnnnnnnNkk....',
+      '......kyyk..kyyk......'], { k: '#33211a', n: '#a8754a', N: '#7a5130', w: '#fff8e6', y: '#ffb52e', o: '#ffffff', t: '#e3c79b' }, x - 11, y - 28);
+    b.stamp(['kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk', 'kwwwwwwwwwwwwwwwwkwwwwwwwwwwwwwwwk', 'kwsssssssssssssswkwsssssssssssssswk', 'kwwwwwwwwwwwwwwwwkwwwwwwwwwwwwwwwwk', '.kwssssssssssssswkwssssssssssssswk', '.kwwwwwwwwwwwwwwwkwwwwwwwwwwwwwwwk', '..kbbbbbbbbbbbbbbbbbbbbbbbbbbbbbk', '...kkkkkkkkkkkkkkkkkkkkkkkkkkkkk'], { k: '#33211a', w: '#fff8e6', s: '#b9ad8c', b: '#3f6f9c' }, x - 17, y - 8);
+  }
+  function pencilCup(b, x, y) {
+    b.stamp(['..r...b....', '.kyk.kwk.g.', '.yoy.bcb.gk', '.yoy.bcbgk.', '.yoy.bcbgk.', '.yoykbcbgk.', 'kkkkkkkkkkk', 'kvvvvvvvvVk', 'kvvwvwvwvVk', 'kvvvvvvvvVk', '.kvvvvvvVk.', '.kkkkkkkkk.'], { k: '#33211a', r: '#33211a', y: '#ffd24a', o: '#e8a12c', w: '#f3e6c0', b: '#4aa3e8', c: '#8fd0ff', g: '#4f9a3a', v: '#d9695a', V: '#9c3a2e' }, x, y - 12);
+  }
+
+  // ---------- Απόκριες ----------
+
+  /** Σερπαντίνες που κρέμονται από το ταβάνι. */
+  function streamers(b, cx) {
+    for (let i = -8; i <= 8; i++) {
+      const x = cx + i * 12, len = 13 + (i * i * 7 + 20) % 13, c = PARTY[(i + 40) % 5];
+      for (let y = 0; y < len; y++) { const dx = Math.round(Math.sin(y * 0.75 + i) * 2.4); b.rect(x + dx, y, 2, 1, Math.cos(y * 0.75 + i) > 0 ? c : mix(c, '#33211a', 0.3)); }
+    }
+  }
+  function maypole(b, x, y) {
+    const top = y - 62, ring = Array.from({ length: 10 }, (_, i) => { const a = i / 10 * 2 * Math.PI + 0.3; return [x + Math.cos(a) * 19, y - 8 + Math.sin(a) * 5, PARTY[i % 5], Math.sin(a)]; });
+    const ribbon = ([px, py, c]) => { b.curve(x, top + 4, x + (px - x) * 0.35, y - 26, px, py - 5, mix(c, '#33211a', 0.25)); b.curve(x + 1, top + 4, x + (px - x) * 0.35 + 1, y - 26, px + 1, py - 5, c); };
+    const dancer = ([px, py, c]) => b.stamp(['.hh.', '.ff.', 'cccc', 'fccf', '.cc.', 'cccc', '.kk.'], { h: '#5a3620', f: '#f3c69a', c, k: '#33211a' }, Math.round(px) - 2, Math.round(py) - 6);
+    ring.filter(p => p[3] < 0).forEach(p => { ribbon(p); dancer(p); });
+    for (let j = 0; j < 58; j++) for (let i = -1; i <= 1; i++) b.set(x + i, top + 2 + j, j < 26 ? PARTY[(j + i * 2 + 10 >> 1) % 5] : i < 0 ? '#cc9a66' : '#a8754a');
+    b.rect(x - 7, y - 4, 15, 3, '#6f4a2c'); b.rect(x - 7, y - 4, 15, 1, '#a8754a');
+    ring.filter(p => p[3] >= 0).forEach(p => { ribbon(p); dancer(p); });
+    flower(b, x, top, '#ffd24a');
+  }
+  function mask(b, x, y) {   // x, y: κέντρο
+    [['#4aa3e8', -15, -14], ['#ffd24a', -9, -19], ['#e4543c', -2, -22], ['#7bd06a', 5, -20], ['#4aa3e8', 11, -16]].forEach(([c, dx, dy]) => {   // φτερά
+      for (let t = 0; t <= 1; t += 0.04) { const w = Math.round(3 * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.15))); for (let i = -w; i <= w; i++) b.set(x + dx * (0.3 + t) + i, y - 4 + dy * t, i === 0 ? mix(c, '#ffffff', 0.5) : i < 0 ? c : mix(c, '#33211a', 0.2)); }
+    });
+    const half = ['...kkkk...........', '..kppppkkkk.....kk', '.kpyypppppykkkkkpp', '.kpppkkkkkkppppppp', 'kpppkeeeeeekkppppp', 'kppkeeeeeeeeekpppp', 'kppkeeeeeeeeekpppy', '.kppkeeeeeeekppppp', '.kpppkkkeekkpppppp', '..kpppppkkpppppppp', '...kkypppppyppppkk', '.....kkppppkkkkk..', '.......kkkk.......'];
+    const pal = { k: '#4a1440', p: '#c8388f', y: '#ffd24a', e: '#2b2033' };
+    b.stamp(half, pal, x - 18, y - 6); b.stamp(half, { ...pal, p: '#9a4fd0' }, x, y - 6, true);
+    [-19, 18].forEach((dx, i) => b.curve(x + dx, y, x + dx * 1.35, y + 8, x + dx * 1.1, y + 20, i ? '#ffd24a' : '#e8a12c'));
+  }
+  function horn(b, x, y) {   // καραμούζα και κομφετί στο τραπέζι
+    for (let i = 0; i < 24; i++) { const w = 1 + i * 0.2; b.rect(x - 12 + i, y - 5 - w, 1, w * 2, Math.floor((i + 2) / 4) % 2 ? '#ffd24a' : '#e4543c'); }
+    b.rect(x - 15, y - 6, 4, 2, '#fff3bd'); b.rect(x + 12, y - 11, 2, 12, '#4aa3e8');
+    const R = rng(63);
+    for (let i = 0; i < 34; i++) b.set(x - 26 + R() * 52, y + R() * 6, PARTY[Math.floor(R() * 5)]);
+  }
+  function balloon(b, x, y, c) {   // x, y: κέντρο
+    b.line(x, y + 7, x, y + 36, '#8b7255');
+    for (let j = -7; j <= 6; j++) { const half = Math.round(5 * Math.sqrt(1 - (j / 7.4) ** 2)); for (let i = -half; i <= half; i++) b.set(x + i, y + j, Math.abs(i) === half || j === -7 ? mix(c, '#33211a', 0.45) : i > 1 + j * -0.3 ? mix(c, '#33211a', 0.12) : c); }
+    b.rect(x - 3, y - 4, 1, 3, '#ffffff'); b.set(x - 2, y - 5, '#ffffff'); b.rect(x - 1, y + 7, 3, 1, mix(c, '#33211a', 0.4));
+  }
+  const CONFETTI = (() => { const R = rng(29); return Array.from({ length: 46 }, () => [R(), R() * 150, 0.3 + R() * 0.5, PARTY[Math.floor(R() * 5)]]); })();
+  /** Κομφετί που πέφτει στο δωμάτιο, πίσω από το terrarium. */
+  function confetti({ dot, frame, moving, cx }) {
+    const t = moving ? frame : 0;
+    CONFETTI.forEach(([u, y, v, c], i) => dot(u * cx * 2 + Math.sin(t * 0.08 + i) * 3, (y + t * v) % 156, c, (t + i) % 8 < 4 ? 2 : 1, 1));
+  }
+
+  // ---------- Καθαρά Δευτέρα ----------
+
+  /** Χαρταετός: εξάγωνο με έξι χρωματιστά τρίγωνα και ουρά. x, y: κέντρο, r: ακτίνα. */
+  function kite(b, x, y, r, colors, tail) {
+    const at = i => [x + Math.sin(i * Math.PI / 3) * r, y - Math.cos(i * Math.PI / 3) * r];
+    if (tail) {
+      b.curve(x, y + r, x - tail * 0.7, y + r + tail * 0.35, x + tail * 0.4, y + r + tail * 0.8, '#5e4933');
+      [0.35, 0.65, 0.95].forEach((t, n) => { const k = 1 - t, px = k * k * x + 2 * k * t * (x - tail * 0.7) + t * t * (x + tail * 0.4), py = k * k * (y + r) + 2 * k * t * (y + r + tail * 0.35) + t * t * (y + r + tail * 0.8); bow(b, Math.round(px) - 2, Math.round(py) - 2, colors[n % colors.length]); });
+    }
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+      const edge = Math.max(Math.abs(i), Math.abs(i * 0.5 + j * 0.866), Math.abs(i * 0.5 - j * 0.866)) / (r * 0.866);   // 1 στην άκρη
+      if (edge > 1) continue;
+      const part = Math.floor(((Math.atan2(i, -j) / Math.PI * 3) + 6) % 6), c = colors[part % colors.length];
+      b.set(x + i, y + j, edge > 1 - 1.3 / r ? mix(c, '#33211a', 0.55) : edge > 0.62 && edge < 0.62 + 1.5 / r ? '#ffffff' : j > 0 ? mix(c, '#33211a', 0.12) : c);
+    }
+    [0, 1, 2].forEach(i => { const [x0, y0] = at(i), [x1, y1] = at(i + 3); b.line(x0, y0, x1, y1, '#5e4933'); });
+  }
+  const bow = (b, x, y, c) => b.stamp(['c...c', 'cc.cc', '.ccc.', 'cc.cc', 'c...c'], { c }, x, y);
+  const KITES = [['#e4543c', '#ffd24a', '#4aa3e8'], ['#7bd06a', '#ffffff', '#e8912c'], ['#c77be0', '#ffd24a', '#ffffff']];
+  /** Χαρταετοί που πετούν έξω από το παράθυρο. */
+  function flying({ dot, frame, moving, cx, day: light }) {
+    if (light < 0.35) return;   // τη νύχτα δεν πετάει κανείς χαρταετό
+    const t = moving ? frame * 0.05 : 0;
+    [[13, 15, 0], [44, 27, 1], [17, 55, 2]].forEach(([x, y, n]) => {
+      const px = Math.round(x + Math.sin(t + n * 2) * 3), py = Math.round(y + Math.sin(t * 1.4 + n) * 2), c = KITES[n];
+      ['..a..', '.aab.', 'aaabb', 'cccaa', '.cca.', '..c..'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') pane(dot, cx, px - 2 + i, py - 3 + j, c['abc'.indexOf(ch)]); }));
+      for (let i = 0; i < 9; i++) pane(dot, cx, px + Math.round(Math.sin(t * 3 - i * 0.7) * 1.4), py + 3 + i, i % 3 === 2 ? c[0] : '#5e4933');
+    });
+  }
+  function lagana(b, x, y) {
+    const R = rng(33);
+    b.rect(x - 24, y - 4, 49, 4, '#8a5631'); b.rect(x - 24, y - 4, 49, 1, '#cc9a66'); b.rect(x - 24, y - 1, 49, 1, '#5a3620');
+    for (let j = -7; j <= 4; j++) { const half = Math.round(17 * Math.sqrt(1 - (j / 7.6) ** 2)); for (let i = -half; i <= half; i++) b.set(x - 5 + i, y - 8 + j, Math.abs(i) >= half - 1 || j > 2 ? '#8a5426' : dither(x + i, y + j, (j + 7) / 12) ? '#c98a42' : '#e0aa60'); }
+    [[-12, -3], [-5, -4], [2, -4], [8, -3], [-9, 0], [-2, 0], [5, 0]].forEach(([dx, dy]) => { b.rect(x - 5 + dx, y - 8 + dy, 3, 1, '#a8682c'); b.rect(x - 5 + dx, y - 7 + dy, 3, 1, '#f0c480'); });
+    for (let i = 0; i < 26; i++) { const a = R() * 7, d = Math.sqrt(R()); b.set(x - 5 + Math.cos(a) * d * 14, y - 9 + Math.sin(a) * d * 5, '#fff3d6'); }
+    b.stamp(['..kokoo...', '.oookooko.', 'kkkkkkkkkk', 'kwwwwwwwsk', '.kbbbbbbk.', '..kkkkkk..'], { k: '#33211a', o: '#4a3a5a', w: '#ffffff', s: '#cfd3dc', b: '#4aa3e8' }, x + 11, y - 10);
+  }
+  function spool(b, x, y) {   // καλούμπα: το κουβάρι με τον σπάγκο του χαρταετού
+    b.stamp(['kkkkkkkkk', 'knnnnnnnk', 'kkkkkkkkk', '.kwwwwsk.', '.kwsswsk.', '.kwwwwsk.', '.kwsswsk.', '.kwwwwsk.', 'kkkkkkkkk', 'knnnnnnnk', 'kkkkkkkkk'], { k: '#33211a', n: '#c98a4e', w: '#fff8e6', s: '#d8c8a8' }, x, y - 11);
+  }
+
+  // ---------- Εθνικές γιορτές ----------
+
+  const BLUE = '#0d5eaf', WHITE = '#ffffff';
+  /** Η ελληνική σημαία στις επίσημες αναλογίες. u: pixels ανά λωρίδα · wave(i): πόσο ανεβοκατεβαίνει κάθε στήλη. */
+  function flag(b, x, y, u, wave = null) {
+    for (let i = 0; i < Math.round(13.5 * u); i++) {
+      const lift = wave ? wave(i) : 0, slope = wave ? wave(i + 1) - wave(i - 1) : 0;
+      for (let j = 0; j < 9 * u; j++) {
+        const col = Math.floor(i / u), row = Math.floor(j / u), canton = col < 5 && row < 5;
+        const white = canton ? col === 2 || row === 2 : row % 2 === 1, c = white ? WHITE : BLUE;
+        b.set(x + i, y + j + Math.round(lift), slope > 0.35 ? mix(c, '#0a2038', white ? 0.16 : 0.25) : c);
+      }
+    }
+  }
+  /** Οκτώ στιγμιότυπα της σημαίας που κυματίζει. */
+  const waving = u => Array.from({ length: 8 }, (_, n) => {
+    const b = new Buf(Math.round(13.5 * u), 9 * u + 6);
+    flag(b, 0, 3, u, i => Math.sin(i / (3.2 * u) - n * Math.PI / 4) * (u > 1 ? 1.9 : 1.1) * Math.min(1, i / (5 * u)));
+    return b.canvas();
+  });
+  const small = waving(1), large = waving(2);
+  const wave = ({ pic, frame, moving }, set, x, y) => pic(set[moving ? (frame >> 1) % 8 : 0], x, y - 3);
+  function flagpole(b, x, y) {   // ο ιστός της μεγάλης σημαίας
+    b.rect(x - 2, y - 66, 2, 62, '#d9dddb'); b.rect(x - 1, y - 66, 1, 62, '#8d9790'); b.rect(x - 3, y - 69, 4, 3, '#ffd24a'); b.set(x - 2, y - 69, '#fff3bd');
+    b.rect(x - 8, y - 4, 14, 4, '#8a5631'); b.rect(x - 8, y - 4, 14, 1, '#cc9a66');
+  }
+  /** Γιρλάντα από σημαίες στον τοίχο. */
+  const flagLine = (b, cx) => string(b, cx - 96, cx + 64, 3, 80, 5, '#8b7255', 20, (x, y) => flag(b, x - 7, y + 1, 1));
+  /** Γαλανόλευκα υφάσματα πάνω στη λάμπα. */
+  function drapes(b, cx) {
+    for (let x = cx - 92; x < cx + 92; x++) {
+      const u = ((x - cx + 92) % 23) / 23, half = Math.sqrt(1 - (u * 2 - 1) ** 2);
+      for (let j = 0; j <= 9 * half; j++) { const ring = j / (9 * half + 0.01); b.set(x, 28 + j, ring > 0.72 ? BLUE : ring > 0.4 ? WHITE : '#2f7fd0'); }
+    }
+    for (let i = 0; i <= 8; i++) { const x = cx - 92 + i * 23; b.rect(x - 2, 27, 4, 4, '#ffd24a'); b.set(x - 1, 28, '#fff3bd'); }
+  }
+  function stick(b, x, y, h) { b.rect(x, y - h, 1, h, '#a8754a'); b.set(x, y - h - 1, '#ffd24a'); }
+  function evzone(b, x, y) {
+    b.rect(x - 12, y - 3, 25, 3, '#8a5631'); b.rect(x - 12, y - 3, 25, 1, '#cc9a66');
+    b.stamp([
+      '.....kkkkkkk.....',
+      '....krrrrrrRk....',
+      '....krrrrrrRkk...',
+      '....krrrrrrRddk..',
+      '...kkkkkkkkkkdk..',
+      '...khhffffhhkdk..',
+      '...kffeffefffdk..',
+      '...kfpffffpfkdk..',
+      '...kffhhhhffkdk..',
+      '....kfffffFkkk...',
+      '..kkkbyyyybkkk...',
+      '.kwwkbbyybbkwwk..',
+      'kwwwkbybbybkwwwk.',
+      'kwwwkbbyybbkwwwk.',
+      'kwwskybbbbykswwk.',
+      'kwwskkkkkkkkswwk.',
+      '.kffkrrrrrrkffk..',
+      '..kkkwswswskkk...',
+      '....kwswswsk.....',
+      '...kwwswwswwk....',
+      '..kwwswwswwswk...',
+      '..kwswwswwswwk...',
+      '.kwwswwwswwwswk..',
+      '.kwswwwswwwswwk..',
+      '.kkkkkkkkkkkkkk..',
+      '....kwwk.kwwk....',
+      '....kwwk.kwwk....',
+      '....kddk.kddk....',
+      '....kwwk.kwwk....',
+      '..kkkrrk.krrkkk..',
+      '.kddkrrk.krrkddk.',
+      '.kkkkkkk.kkkkkkk.'], { k: '#2a1a16', r: '#d8392f', R: '#a3241f', d: '#23202a', h: '#4a2f1c', f: '#f3c69a', F: '#d9a070', e: '#241712', p: '#f0948a', b: '#1d3f78', y: '#ffd24a', w: '#ffffff', s: '#c6d0dc' }, x - 8, y - 35);
+  }
+  function laurel(b, x, y, r) {   // δάφνινο στεφάνι με γαλανόλευκη κορδέλα. x, y: κέντρο
+    for (let n = 0; n < 11; n++) [-1, 1].forEach(side => {
+      const a = Math.PI / 2 + side * (0.3 + n * 0.235), px = x + Math.cos(a) * r, py = y + Math.sin(a) * r, dark = n % 2;
+      const tx = Math.cos(a + side * 1.2), ty = Math.sin(a + side * 1.2), ix = Math.cos(a + side * 2.2), iy = Math.sin(a + side * 2.2);
+      [[tx, ty], [ix, iy]].forEach(([ux, uy], k) => { for (let t = 0; t < 6; t++) { b.set(px + ux * t, py + uy * t, t > 4 ? '#7cc45a' : k ? '#2f6a2c' : dark ? '#3f8a45' : '#4f9a3a'); if (t > 0 && t < 4) b.set(px + ux * t + 1, py + uy * t, k ? '#24531f' : '#2f6a2c'); } });
+    });
+    b.stamp(['..bb...bb..', '.bwwb.bwwb.', '.bbwwbwwbb.', '...bbbbb...', '..bwb.bwb..', '.bwb...bwb.', '.bwb...bwb.', 'bwb.....bwb', 'bwb.....bwb'], { b: BLUE, w: WHITE }, x - 5, y + r - 3);
+  }
+  function drum(b, x, y) {
+    b.line(x - 6, y - 17, x + 14, y - 23, '#cc9a66'); b.line(x + 6, y - 17, x - 14, y - 23, '#a8754a'); b.rect(x + 13, y - 24, 3, 2, '#e8c79a'); b.rect(x - 15, y - 24, 3, 2, '#e8c79a');
+    for (let i = -13; i <= 13; i++) {
+      const bend = Math.round(3 * Math.sqrt(1 - (i / 13.6) ** 2)), edge = Math.abs(i) === 13;
+      for (let j = y - 16 - bend; j <= y - 4 + bend; j++) {
+        const top = j <= y - 16 + bend, rim = (j > y - 16 + bend && j <= y - 13 + bend) || j > y - 7 + bend, k = (i + 40) % 9, zig = Math.abs(k - 4) + y - 12 + bend;
+        b.set(x + i, j, edge || j === y - 4 + bend ? '#33211a' : top ? '#fff8e6' : rim ? '#ffd24a' : j === zig ? WHITE : dither(x + i, j, (i + 6) / 30) ? '#0b4c8f' : BLUE);
+      }
+    }
+  }
+
+  // ---------- Πάσχα και Πρωτομαγιά ----------
+
+  const RED_EGG = '#d1202f';
+  function egg(b, x, y, c, band) {   // x: κέντρο, y: κορυφή
+    [1, 2, 3, 3, 4, 4, 4, 3, 2].forEach((half, j) => { for (let i = -half; i <= half; i++) b.set(x + i, y + j, Math.abs(i) === half || j === 0 || j === 8 ? mix(c, '#33211a', 0.4) : i > 1 ? mix(c, '#33211a', 0.14) : c); });
+    if (band) for (let i = -3; i <= 3; i++) { b.set(x + i, y + 4 + (i & 1), band); b.set(x + i, y + 6, i & 1 ? band : c); }
+    b.set(x - 2, y + 2, '#ffffff'); b.set(x - 1, y + 1, mix(c, '#ffffff', 0.7));
+  }
+  function hangingEggs(b, cx) {
+    [[-80, 10], [-52, 15], [-24, 9], [6, 16], [36, 10]].forEach(([dx, y], i) => {
+      const c = [RED_EGG, '#4aa3e8', '#ffd24a', RED_EGG, '#9a6fd0'][i];
+      b.line(cx + dx, 0, cx + dx, y - 1, '#a3ab9c'); egg(b, cx + dx, y, c, c === '#ffd24a' ? '#e4543c' : '#fff3bd');
+      b.stamp(['c...c', '.ccc.', 'c...c'], { c: '#f093c0' }, cx + dx - 2, y - 2);
+    });
+  }
+  function candle(b, x, y) {   // λαμπάδα
+    b.rect(x - 7, y - 3, 15, 3, '#e8a12c'); b.rect(x - 7, y - 3, 15, 1, '#fff3bd'); b.rect(x - 3, y - 6, 7, 3, '#ffd24a');
+    b.rect(x - 2, y - 52, 5, 46, '#fff8e6'); b.rect(x - 2, y - 52, 1, 46, '#ffffff'); b.rect(x + 2, y - 52, 1, 46, '#d8c8a8'); b.rect(x - 2, y - 52, 5, 1, '#e8dcc0'); b.rect(x, y - 54, 1, 2, '#33211a');
+    b.stamp(['.oo...oo.', 'orro.orro', 'orrrorrro', '.orrwrro.', '..orrro..', '.orororo.', '.oro.oro.', 'oro...oro', 'oro...oro', 'oo.....oo'], { r: '#f093c0', o: '#b33d7c', w: '#ffffff' }, x - 4, y - 38);
+    flower(b, x, y - 40, '#ffffff'); flower(b, x - 3, y - 26, '#e4543c', false); flower(b, x + 4, y - 24, '#ffd24a', false);
+  }
+  /** Η φλόγα της λαμπάδας. */
+  function flame({ dot, frame, moving, cx }) {
+    const x = cx - 140, y = 113, s = moving ? Math.round(Math.sin(frame * 0.9)) : 0;
+    dot(x - 4, y - 5, halo('#ffd24a'), 9, 7); dot(x - 2, y - 7, halo('#ffd24a'), 5, 11);
+    dot(x - 1, y - 2, '#ff9a2e', 3, 3); dot(x + (s > 0 ? 1 : 0), y - 5, '#ff9a2e', 1, 3); dot(x, y - 3, '#ffe27a', 1, 4); dot(x, y - 1, '#ffffff', 1, 2);
+  }
+  function basket(b, x, y) {   // x: κέντρο
+    for (let a = 0; a <= Math.PI; a += 0.04) { b.set(x + Math.cos(a) * 11, y - 12 - Math.sin(a) * 15, '#8a5631'); b.set(x + Math.cos(a) * 10, y - 12 - Math.sin(a) * 14, '#c98a4e'); }
+    [[-7, 19], [0, 21], [7, 19], [-4, 17], [4, 17]].forEach(([dx, up]) => egg(b, x + dx, y - up, RED_EGG, null));
+    for (let j = 0; j < 12; j++) { const half = 13 - (j >> 2); for (let i = -half; i <= half; i++) b.set(x + i, y - 12 + j, Math.abs(i) === half || j === 11 ? '#5a3620' : j < 2 ? '#cc9a66' : ((i + 40 >> 1) + (j >> 1)) % 2 ? '#a8754a' : '#8a5631'); }
+    b.stamp(['cc...cc', '.cc.cc.', '..ccc..', '.cc.cc.', '.c...c.'], { c: '#4aa3e8' }, x - 3, y - 12);
+  }
+  function tsoureki(b, x, y) {
+    b.rect(x - 22, y - 2, 45, 2, '#dfe6ea'); b.rect(x - 20, y, 41, 1, '#93a2ab');
+    for (let i = -19; i <= 19; i++) {
+      const u = 1 - (i / 20) ** 2, top = Math.round(5 + 6 * Math.sqrt(u) + 1.6 * Math.abs(Math.sin(i / 3.9)));
+      for (let j = 0; j < top; j++) {   // πλεξούδα: λοξές γραμμές που αλλάζουν φορά στη μέση
+        const lane = (j < top / 2 ? i + j * 1.2 : i - j * 1.2) + 60, cut = lane % 8;
+        b.set(x + i, y - 3 - j, j === top - 1 || Math.abs(i) === 19 ? '#6b3a16' : cut < 1.2 ? '#7f4a1e' : cut < 4 ? '#c47a32' : cut < 5.4 ? '#f0c07a' : '#dd9a48');
+      }
+    }
+    egg(b, x + 9, y - 16, RED_EGG, null);
+    [[-13, 8], [-8, 11], [-3, 7], [1, 11], [-10, 5], [15, 6]].forEach(([dx, up]) => b.rect(x + dx, y - up, 2, 1, '#fff3d6'));
+  }
+  function jug(b, x, y, stems) {   // κανάτα με κλαδιά. stems: ζωγραφίζει ό,τι βγαίνει από το στόμιο
+    stems(x, y - 17);
+    b.stamp(['.kkkkkkkkk...', '.kwwwwwwsk...', '..kbbbbbk.kk.', '..kwwwwskkkk.', '.kwwwwwwsk.kk', 'kwwbwwbwwsk.k', 'kwbbbbbbbsk.k', 'kwwbwwbwwskkk', 'kwwwwwwwwskk.', 'kwwwwwwwwsk..', 'kwbwbwbwbsk..', '.kwwwwwwsk...', '..kwwwwsk....', '..kbbbbbk....', '..kkkkkkk....'], { k: '#33485c', w: '#ffffff', s: '#cdd8e2', b: '#3f7fc0' }, x - 5, y - 15);
+  }
+  const lilac = b => (x, y) => [[-13, -20], [-4, -28], [7, -25], [14, -15]].forEach(([dx, dy], n) => {   // πασχαλιά
+    b.curve(x, y + 2, x + dx * 0.3, y + dy * 0.6, x + dx, y + dy, '#5a7a3a');
+    [[0.45, -4], [0.6, 4]].forEach(([t, s]) => b.stamp(['.gg.', 'ggGg', '.gG.'], { g: '#5fa84a', G: '#3f7a33' }, Math.round(x + dx * t + s) - 2, Math.round(y + dy * t)));
+    const R = rng(70 + n);
+    for (let i = 0; i < 70; i++) { const v = R(), half = 4.2 * Math.sin(Math.PI * (0.12 + v * 0.8)); b.set(x + dx + (R() * 2 - 1) * half, y + dy - 9 + v * 14, ['#9a6fd0', '#b892e6', '#d9c0f5', '#7a4fb0'][Math.floor(R() * 4)]); }
+  });
+  const wildflowers = b => (x, y) => [[-15, -16], [-10, -26], [-3, -20], [3, -31], [9, -22], [15, -27], [17, -13], [-5, -12], [7, -11]].forEach(([dx, dy], n) => {
+    b.curve(x, y + 2, x + dx * 0.3, y + dy * 0.6, x + dx, y + dy, n % 2 ? '#4f9a3a' : '#2f6a2c');
+    b.set(x + dx * 0.5 + 1, y + dy * 0.6, '#7cc45a'); b.set(x + dx * 0.5 + 2, y + dy * 0.6 - 1, '#7cc45a');
+    flower(b, x + dx, y + dy, ['#e4543c', '#ffffff', '#5a8ae8', '#ffffff', '#e4543c', '#ffd24a', '#f093c0', '#ffd24a', '#e4543c'][n]);
+  });
+  function chick(b, x, y) {
+    b.stamp(['...kkkkk...', '..kyyyyyk..', '.kywyyyyyk.', '.kykyyykyk.', '.kyyoooyyk.', '.kyyyoyyok.', 'kwkwwkwwkwk', 'kwwwwwwwwwk', 'kwwwwwwwwsk', '.kwwwwwwsk.', '..kkkkkkk..'], { k: '#5a3a16', y: '#ffd24a', o: '#e8822c', w: '#ffffff', s: '#d5dbe0' }, x, y - 11);
+  }
+  function flowerWreath(b, x, y, r) {   // x, y: κέντρο
+    const R = rng(91);
+    for (let i = 0; i < 420; i++) { const a = R() * 2 * Math.PI, d = r + (R() - 0.5) * 8; b.set(x + Math.cos(a) * d, y + Math.sin(a) * d, ['#2f6a2c', '#4f9a3a', '#7cc45a', '#24531f'][Math.floor(R() * 4)]); }
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * Math.PI, d = r + (i % 2 ? 2 : -2); flower(b, Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), PETALS[(i * 2) % 5]); }
+    b.line(x, y - r - 4, x, y - r - 9, '#8b7255');
+  }
+  /** Πεταλούδες στο δωμάτιο. */
+  function butterflies({ dot, frame, moving, cx }) {
+    [[-58, 14, '#ffb52e'], [30, 12, '#8fc4ff'], [-122, 108, '#f093c0'], [136, 114, '#ffd24a']].forEach(([dx, y, c], i) => {
+      const t = moving ? frame * 0.06 + i * 2 : i * 2, px = cx + dx + Math.sin(t) * 10, py = y + Math.sin(t * 2.3) * 4, open = !moving || (frame + i) % 4 < 2;
+      dot(px, py, '#33211a', 1, 4);
+      if (open) { dot(px - 3, py - 1, c, 3, 3); dot(px + 1, py - 1, c, 3, 3); dot(px - 2, py + 2, c, 2, 2); dot(px + 1, py + 2, c, 2, 2); } else { dot(px - 1, py - 1, c, 1, 4); dot(px + 1, py - 1, c, 1, 4); }
+    });
+  }
+  function daisyPot(b, x, y) { b.rect(x + 5, y - 9, 1, 4, '#4f9a3a'); b.rect(x + 2, y - 7, 1, 3, '#4f9a3a'); b.rect(x + 8, y - 8, 1, 4, '#4f9a3a'); flower(b, x + 5, y - 12, '#ffffff'); flower(b, x + 1, y - 8, '#f093c0', false); flower(b, x + 9, y - 9, '#ffd24a', false); b.stamp(['kkkkkkkkk', 'koooooooR', '.koooooRk', '.kkkkkkk.'], { k: '#5a2a16', o: '#d0703f', R: '#9c4a28' }, x + 1, y - 5); }
+
   // ---------- Ο κατάλογος ----------
+
+  const PENNANT = ['ccccccc', 'ccccccc', '.ccccc.', '.ccccc.', '..ccc..', '...c...'];
+  const FLAG = { x: -143, y: 100, w: 32, h: 70, label: 'Ελληνική σημαία',
+    say: ['Η ελληνική σημαία', 'Έχει εννέα οριζόντιες λωρίδες, πέντε μπλε και τέσσερις λευκές, και πάνω αριστερά έναν λευκό σταυρό σε μπλε φόντο.'] };
+  /** Όσα είναι ίδια στις δύο εθνικές επετείους. */
+  const NATIONAL = {
+    table(b, { cx }) { drapes(b, cx); [-64, 48].forEach(dx => { stick(b, cx + dx, 58, 15); b.rect(cx + dx - 2, 58, 5, 2, '#6f4a2c'); flag(b, cx + dx + 1, 43, 1); }); },
+    window: room => wave(room, large, room.cx - 140, 104),
+    beside: room => { room.dot(room.cx - 13, 84, '#a8754a', 1, 28); wave(room, small, room.cx - 12, 84); },
+    icon: b => { b.rect(1, 1, 1, 15, '#d9dddb'); b.rect(0, 0, 3, 1, '#ffd24a'); flag(b, 2, 2, 1); },
+    motif: ['...#...', '...#...', '...#...', '#######', '...#...', '...#...', '...#...'], motifColor: WHITE,
+    trim: { step: 12, color: '#8b7255', item: PENNANT, pals: [{ c: BLUE }, { c: WHITE }] },
+  };
 
   const TREE = { x: -148, y: 101, w: 44, h: 68, label: 'Χριστουγεννιάτικο δέντρο',
     say: ['Το δέντρο', 'Το έλατο είναι αειθαλές φυτό: κρατάει τις βελόνες του όλο τον χειμώνα. Αυτό εδώ είναι από pixels, οπότε δεν χρειάστηκε να κοπεί κανένα δέντρο.'] };
@@ -222,6 +582,100 @@ const Holidays = (() => {
       motif: ['...#...', '.#.#.#.', '..###..', '#######', '..###..', '.#.#.#.', '...#...'], motifColor: '#ffffff',
       trim: { step: 16, color: '#2d7544', item: ['.kk.', 'kbbk', 'bwbb', 'bbbb', '.bb.'], pals: ['#e4543c', '#ffd24a', '#4aa3e8', '#7bd06a'].map(b => ({ k: '#33211a', b, w: '#ffffff' })) },
     },
+    {
+      id: 'ierarxes', name: 'Τριών Ιεραρχών', when: y => [day(y, 1, 29), day(y, 1, 30)],
+      say: () => ['Η γιορτή των γραμμάτων', 'Στις 30 Ιανουαρίου γιορτάζουν οι Τρεις Ιεράρχες, οι προστάτες των γραμμάτων: ο Μέγας Βασίλειος, ο Γρηγόριος ο Θεολόγος και ο Ιωάννης ο Χρυσόστομος. Χρόνια πολλά σε μαθητές και δασκάλους!'],
+      spots: [{ x: -147, y: 118, w: 42, h: 51, label: 'Βιβλία', say: ['Τα βιβλία', 'Το χαρτί φτιάχνεται κυρίως από ίνες ξύλου. Έτσι και ένα βιβλίο ξεκινάει τη ζωή του από ένα φυτό.'] },
+        { x: 111, y: 140, w: 34, h: 30, label: 'Κουκουβάγια', say: ['Η κουκουβάγια', 'Στην αρχαία Ελλάδα ήταν το ιερό πουλί της Αθηνάς, της θεάς της σοφίας. Γι’ αυτό τη βλέπουμε ακόμη δίπλα σε βιβλία και σχολεία.'] }],
+      wall(b, { cx }) { alphabet(b, cx); bookPile(b, cx - 126, 169); owl(b, cx + 128, 170); },
+      table(b, { cx }) { pennants(b, cx, ['#b3473a', '#d9a441', '#3f6f9c', '#4f7f4a', '#7a5a96']); pencilCup(b, cx + 52, 59); },
+      hat: { x: 0, y: -8, pal: { k: '#14161b', d: '#33363d', h: '#565a63', y: '#ffd24a', o: '#e8a12c' },
+        rows: ['.......kkk........', '....kkkhhhkkk.....', '.kkkhhhhhhhhhkkk..', 'khhhhhhhyyyyyyyyk.', '.kkkddddddddkkk.y.', '....kkkdddkkk...y.', '....kdkkkkkdk...y.', '....kdddddddk..yoy', '....kkkkkkkkk..yoy'] },
+      icon: ['................', '................', '.kkkkkk..kkkkkk.', 'kwwwwwwkkwwwwwwk', 'kwSSSSwwwwSSSSwk', 'kwwwwwwsswwwwwwk', 'kwSSSSwsswSSSwwk', 'kwwwwwwsswwwwwwk', 'kwSSSwwsswSSSSwk', 'kwwwwwwsswwwwwwk', 'kwSSSSwsswSSwwwk', 'kwwwwwwsswwwwwwk', 'krwwwwwwwwwwwwrk', 'krrrrrrkkrrrrrrk', '.kkkkkk..kkkkkk.', '................'],
+      motif: ['..###..', '.#...#.', '#.....#', '#.....#', '.#...#.', '..#.#..', '###.###'], motifColor: '#fff3bd',
+      trim: { step: 16, color: '#8b7255', item: ['.p.', 'ppp', 'yyy', 'yyY', 'yyY', 'www', '.k.'], pals: ['#ffd24a', '#e4543c', '#4aa3e8', '#7bd06a'].map(y => ({ p: '#f093c0', y, Y: mix(y, '#33211a', 0.2), w: '#f3e6c0', k: '#33211a' })) },
+    },
+    {
+      id: 'apokries', name: 'Απόκριες', when: y => [fromEaster(y, -59), fromEaster(y, -49)],   // από την Τσικνοπέμπτη ως την τελευταία Κυριακή
+      say: () => ['Καλές Απόκριες!', 'Κρέμασα σερπαντίνες, έφερα μάσκα και γαϊτανάκι, και έβαλα το πιο αστείο μου καπέλο. Εσύ τι θα ντυθείς;'],
+      spots: [{ x: -147, y: 104, w: 42, h: 66, label: 'Γαϊτανάκι', say: ['Το γαϊτανάκι', 'Είναι χορός της Αποκριάς. Δώδεκα χορευτές κρατούν από μία κορδέλα και, καθώς γυρίζουν γύρω από τον στύλο, οι κορδέλες πλέκονται επάνω του. Στην Ελλάδα το έφεραν πρόσφυγες από τον Πόντο και τη Μικρά Ασία.'] },
+        { x: 109, y: 107, w: 42, h: 38, label: 'Μάσκα', say: ['Η μάσκα', 'Και στη φύση υπάρχουν μεταμφιέσεις. Πολλά έντομα μοιάζουν με φύλλα ή κλαδιά, για να μην τα βλέπουν όσοι θέλουν να τα φάνε. Αυτό λέγεται καμουφλάζ.'] }],
+      wall(b, { cx }) { streamers(b, cx); maypole(b, cx - 126, 170); mask(b, cx + 130, 130); horn(b, cx + 128, 168); },
+      table(b, { cx }) { pennants(b, cx, PARTY); balloon(b, cx - 105, 134, '#e4543c'); balloon(b, cx + 105, 130, '#4aa3e8'); },
+      window: confetti,
+      hat: { x: 0, y: -10, pal: { k: '#2b1233', r: '#e4543c', b: '#6a4fc0', y: '#ffd24a', Y: '#e8a12c', w: '#fff8d8' },
+        rows: ['.wy............wy.', 'yyYY..........yyYY', '.YYkk........kkYY.', '..krrkk....kkbbk..', '..krrrrkkkkbbbbk..', '...krrrrrbbbbbk...', '...krrrrrbbbbbk...', '..kyyyyyyyyyyyyk..', '..kYYYYYYYYYYYYk..', '...kkkkkkkkkkkk...'] },
+      icon: ['................', '..yy...rr...bb..', '..yyy..rr..bbb..', '...yyy.rr.bbb...', '..kkkkk..kkkkk..', '.kppppPkkpppppk.', 'kppppppppppppppk', 'kppkkkkppkkkkppk', 'kpkwwwwkkwwwwkpk', 'kpkwwwwkkwwwwkpk', 'kppkkkkppkkkkppk', '.kpppppppppppPk.', '..kpppPkkpppPk..', '...kkkk..kkkk...', '................', '................'],
+      motif: ['...#...', '..###..', '.##.##.', '##...##', '.##.##.', '..###..', '...#...'], motifColor: '#ffffff',
+      trim: { step: 16, color: '#8b7255', item: PENNANT, pals: PARTY.map(c => ({ c })) },
+    },
+    {
+      id: 'kathara', name: 'Καθαρά Δευτέρα', when: y => [fromEaster(y, -48), fromEaster(y, -48)],
+      say: () => ['Καλή Σαρακοστή!', 'Σήμερα πετάμε χαρταετό και τρώμε λαγάνα. Τα φυτά μου δεν χρειάζονται τραπέζι: φτιάχνουν μόνα τους την τροφή τους, με φως, νερό και διοξείδιο του άνθρακα (CO2).'],
+      spots: [{ x: -146, y: 106, w: 40, h: 60, label: 'Χαρταετός', say: ['Ο χαρταετός', 'Ανεβαίνει επειδή ο άνεμος χτυπάει τη γερμένη επιφάνειά του και τη σπρώχνει προς τα πάνω. Η ουρά του τον βοηθάει να μένει σταθερός.'] },
+        { x: 103, y: 152, w: 50, h: 18, label: 'Λαγάνα', say: ['Η λαγάνα', 'Είναι το ψωμί της Καθαράς Δευτέρας. Στην παραδοσιακή συνταγή γίνεται χωρίς προζύμι, γι’ αυτό βγαίνει πλατιά και λεπτή.'] }],
+      wall(b, { cx }) {
+        string(b, cx - 96, cx + 64, 2, 80, 4, '#8b7255', 32, (x, y, i) => kite(b, x, y + 8, 6, KITES[i % 3], 8));
+        kite(b, cx - 126, 126, 19, ['#e4543c', '#ffd24a', '#2f74b8'], 24); lagana(b, cx + 128, 170);
+      },
+      table(b, { cx }) { spool(b, cx + 53, 59); spool(b, cx - 108, 176); string(b, cx - 92, cx + 92, 29, 46, 5, '#8b7255', 11.5, (x, y, i) => bow(b, x - 2, y - 2, PARTY[i % 5])); },
+      window: flying,
+      hat: { x: 1, y: -6, pal: { k: '#33211a', r: '#2f74b8', R: '#1d4f86', w: '#fff8e6', y: '#ffd24a' },
+        rows: ['......kyyk........', '....kkrrrrkk......', '..kkrrrrrrrrkk....', '..krrrwwwwrrrk....', '.krrrrwwwwrrrrkkkk', '.kRRRRRRRRRRRRRRRk', '.kkkkkkkkkkkkkkkk.'] },
+      icon: ['................', '......kkkk......', '....kkrrkykk....', '...krrrrkyyyk...', '..krrrrrkyyyyk..', '..krrrrrkyyyyk..', '..kkkkkkkkkkkk..', '..kbbbbbkrrrrk..', '..kbbbbbkrrrrk..', '...kbbbbkrrrk...', '....kkbbkrkk....', '......kkkk......', '.......k........', '.....r.k.r......', '.....rrkrr......', '.....r.k.r......'],
+      motif: ['..##...', '.####..', '######.', '.####..', '..##...', '...#...', '....##.'], motifColor: '#ffffff',
+      trim: { step: 16, color: '#8b7255', item: ['cc...cc', 'ccc.ccc', '.ccCcc.', 'ccc.ccc', 'cc...cc'], pals: PARTY.map(c => ({ c, C: mix(c, '#33211a', 0.35) })) },
+    },
+    {
+      id: 'martiou25', name: '25η Μαρτίου', when: y => [day(y, 3, 24), day(y, 3, 25)], ...NATIONAL,
+      say: () => ['Χρόνια πολλά!', 'Στις 25 Μαρτίου γιορτάζουμε την Επανάσταση του 1821, με την οποία η Ελλάδα κέρδισε την ελευθερία της. Την ίδια ημέρα είναι και ο Ευαγγελισμός της Θεοτόκου.'],
+      spots: [FLAG, { x: 115, y: 134, w: 27, h: 36, label: 'Τσολιάς', say: ['Ο τσολιάς', 'Φοράει φέσι, φουστανέλα και τσαρούχια με φούντα. Τη φουστανέλα τη φορούσαν πολλοί από τους αγωνιστές του 1821.'] }],
+      wall(b, { cx }) { flagLine(b, cx); flagpole(b, cx - 140, 169); evzone(b, cx + 128, 170); },
+      hat: { x: 1, y: -8, pal: { k: '#2a1a16', r: '#d8392f', R: '#a3241f', d: '#23202a', h: '#4a4456' },
+        rows: ['....kkkkkkk......', '...krrrrrrRkkk...', '...krrrrrrRkhdk..', '...krrrrrrRkkhdk.', '..krrrrrrrrRkhdk.', '..krrrrrrrrRkhdk.', '..kRRRRRRRRRkhdk.', '..kkkkkkkkkkkhdk.', '.............hdk.', '............khdk.', '............kkkk.'] },
+    },
+    {
+      id: 'pasxa', name: 'Πάσχα', when: y => [fromEaster(y, -8), fromEaster(y, 7)],   // από το Σάββατο του Λαζάρου ως την Κυριακή του Θωμά
+      say: date => date < easter(date.getFullYear())
+        ? ['Καλό Πάσχα!', 'Έφερα λαμπάδα, τσουρέκι και ένα καλάθι με κόκκινα αυγά. Υπάρχουν μόνο στην εικόνα, οπότε το τζάμι του terrarium δεν κινδυνεύει από το τσούγκρισμα.']
+        : ['Χρόνια πολλά!', 'Έχω λαμπάδα, τσουρέκι και κόκκινα αυγά. Υπάρχουν μόνο στην εικόνα, οπότε το τζάμι του terrarium δεν κινδυνεύει από το τσούγκρισμα.'],
+      spots: [{ x: -128, y: 141, w: 28, h: 29, label: 'Κόκκινα αυγά', say: ['Τα κόκκινα αυγά', 'Βάφονται τη Μεγάλη Πέμπτη, που γι’ αυτό λέγεται και Κοκκινοπέφτη. Στο τσούγκρισμα, όποιος κρατάει το αυγό που δεν έσπασε συνεχίζει με τον επόμενο.'] },
+        { x: 120, y: 112, w: 36, h: 38, label: 'Πασχαλιά', say: ['Η πασχαλιά', 'Είναι θάμνος με μοβ ή λευκά αρωματικά άνθη. Πήρε το όνομά της επειδή ανθίζει την άνοιξη, κοντά στο Πάσχα.'] }],
+      wall(b, { cx }) { hangingEggs(b, cx); jug(b, cx + 138, 160, lilac(b)); tsoureki(b, cx + 127, 171); candle(b, cx - 140, 169); basket(b, cx - 114, 170); },
+      table(b, { cx }) { vine(b, cx, ['#e4543c', '#ffffff', '#ffd24a', '#f093c0']); chick(b, cx + 52, 59); },
+      sky: meadow, window: butterflies, glow: flame,
+      hat: { x: 1, y: -13, pal: { k: '#6b5a5e', w: '#ffffff', p: '#f7a8c4', s: '#d9d3da', b: '#f093c0', B: '#b33d7c' },
+        rows: ['..kkk......kkk..', '.kwwwk....kwwwk.', '.kwpwk....kwpwk.', '.kwpwk....kwpwk.', '.kwpsk....kwpsk.', '.kwpsk....kwpsk.', '.kwpsk....kwpsk.', '.kwpsk....kwpsk.', '.kwpsk....kwpsk.', '.kwpsk....kwpsk.', '..kwsk....kwsk..', '.bbbbbbbbbbbbbb.', 'BBBBBBBBBBBBBBBB'] },
+      icon: ['................', '......kkkk......', '.....krrrrk.....', '....kwwrrrrk....', '....kwrrrrrk....', '...kwrrrrrrRk...', '...krrrrrrrRk...', '..kyryyryyryRk..', '..kyyryyryyrRk..', '..krrrrrrrrrRk..', '..krrrrrrrrrRk..', '..krrrrrrrrRRk..', '...krrrrrrRRk...', '....kRRRRRRk....', '.....kkkkkk.....', '................'],
+      motif: ['..###..', '.#.###.', '#.#####', '#.#####', '#######', '#######', '.#####.'], motifColor: '#fffbe0',
+      trim: { step: 16, color: '#4f9a3a', item: ['.kkk.', 'kwcck', 'wcccc', 'zzzzz', 'ccccc', 'kcccK', '.kkk.'], pals: [RED_EGG, '#ffd24a', RED_EGG, '#4aa3e8'].map(c => ({ k: mix(c, '#33211a', 0.4), K: mix(c, '#33211a', 0.4), c, w: '#ffffff', z: c === '#ffd24a' ? '#e4543c' : '#fff3bd' })) },
+    },
+    {
+      id: 'protomagia', name: 'Πρωτομαγιά', when: y => [day(y, 5, 1), day(y, 5, 1)],
+      say: () => ['Καλό μήνα και καλή Πρωτομαγιά!', 'Έπλεξα ένα μαγιάτικο στεφάνι και γέμισα μια κανάτα με αγριολούλουδα. Σήμερα πάμε βόλτα στη φύση, χωρίς να πατάμε τα λουλούδια!'],
+      spots: [{ x: -149, y: 106, w: 46, h: 48, label: 'Μαγιάτικο στεφάνι', say: ['Το μαγιάτικο στεφάνι', 'Πλέκεται την Πρωτομαγιά με λουλούδια και πρασινάδες και κρεμιέται στην πόρτα του σπιτιού.'] },
+        { x: 108, y: 118, w: 42, h: 52, label: 'Αγριολούλουδα', say: ['Τα αγριολούλουδα', 'Οι μέλισσες και οι πεταλούδες μεταφέρουν γύρη από λουλούδι σε λουλούδι. Αυτό λέγεται επικονίαση, και χάρη σε αυτήν πολλά φυτά κάνουν σπόρους.'] }],
+      wall(b, { cx }) {
+        string(b, cx - 96, cx + 64, 3, 40, 5, '#4f9a3a', 10, (x, y, i) => flower(b, x, y, PETALS[i % 5], i % 2 === 0));
+        flowerWreath(b, cx - 126, 130, 17); jug(b, cx + 126, 170, wildflowers(b));
+      },
+      table(b, { cx }) { vine(b, cx, PETALS); daisyPot(b, cx + 52, 59); },
+      sky: meadow, window: butterflies,
+      hat: { x: 0, y: -5, pal: { g: '#4f9a3a', G: '#2f6a2c', w: '#ffffff', y: '#ffc02e', r: '#e4543c', k: '#2a1a16', p: '#f093c0', c: '#fff3bd' },
+        rows: ['.w.w...r.r...w.w..', 'wwwww.rrrrr.wwwwwp', '.wyw.p.rkr.p.wywpp', 'wwwwwppprrppppwwww', 'GwgwGgpgGrgGpGwgwG', '.GgGgGgGgGgGgGgG..'] },
+      icon: ['................', '.....rr..ww.....', '....rrrrwwww....', '.pp.rkkrwyyw.bb.', 'pppprrrrwwwwbbbb', 'pyyp.rrggwwgbyyb', 'ppppgg....ggbbbb', '.ppg........gbb.', '.yyg........gww.', 'yyyygg....ggwwww', 'ykky.gvvgrrgwyyw', 'yyyyvvvvrrrrwwww', '.yy.vyyvrkkr.ww.', '....vvvvrrrr....', '.....vv..rr.....', '................'],
+      motif: ['..#.#..', '.#####.', '###.###', '.#...#.', '###.###', '.#####.', '..#.#..'], motifColor: '#ffffff',
+      trim: { step: 12, color: '#4f9a3a', item: ['.p.p.', 'ppppp', '.pcp.', 'ppppp', '.p.p.'], pals: PETALS.map(p => ({ p, c: core(p) })) },
+    },
+    {
+      id: 'oktovriou28', name: '28η Οκτωβρίου', when: y => [day(y, 10, 27), day(y, 10, 28)], ...NATIONAL,
+      say: () => ['Χρόνια πολλά!', 'Στις 28 Οκτωβρίου θυμόμαστε το «Όχι» του 1940, όταν η Ελλάδα αρνήθηκε να αφήσει τον ιταλικό στρατό να περάσει τα σύνορά της. Έτσι μπήκε στον Β΄ Παγκόσμιο Πόλεμο.'],
+      spots: [FLAG, { x: 111, y: 107, w: 34, h: 40, label: 'Δάφνινο στεφάνι', say: ['Το δάφνινο στεφάνι', 'Στις εθνικές επετείους αφήνουμε δάφνινα στεφάνια στα μνημεία, για να τιμήσουμε όσους αγωνίστηκαν. Η δάφνη είναι αειθαλής, δηλαδή κρατάει τα φύλλα της όλο τον χρόνο.'] },
+        { x: 112, y: 148, w: 32, h: 22, label: 'Τύμπανο', say: ['Το τύμπανο', 'Δίνει τον ρυθμό στις παρελάσεις, ώστε όλοι να βαδίζουν με το ίδιο βήμα.'] }],
+      wall(b, { cx }) { flagLine(b, cx); flagpole(b, cx - 140, 169); laurel(b, cx + 128, 123, 13); drum(b, cx + 128, 170); },
+      hat: { x: 0, y: -5, pal: { g: '#e8b23a', G: '#8a5c14', l: '#ffe89a', y: '#ffffff' },
+        rows: ['..l............l..', '.lgG..l....l..Ggl.', '.gGl.lgG..Ggl.lGg.', 'lgGgglGgGGgGlggGgl', '.gGlgGgGyyGgGglGg.', '..GgGGgG..GgGGgG..'] },
+    },
   ];
 
   // ---------- Ποια γιορτή είναι ----------
@@ -253,7 +707,7 @@ const Holidays = (() => {
   }
   function css(x) {
     const at = `[data-holiday="${x.id}"]`, icon = new Buf(16, 16);
-    icon.stamp(x.icon, Sprites.PAL, 0, 0);
+    if (typeof x.icon === 'function') x.icon(icon); else icon.stamp(x.icon, Sprites.PAL, 0, 0);
     return `${at}{--motif:${motifTile(x.motif, x.motifColor, 80)};--trim:${trimTile(x.trim, c => c)};--trim-w:${x.trim.step * x.trim.pals.length}}`
       + `${at}[data-theme="night"]{--motif:${motifTile(x.motif, x.motifColor, 38)}}`
       + `${at}[data-theme="gb"]{--motif:${motifTile(x.motif, '#306230', 60)};--trim:${trimTile(x.trim, retro)}}`

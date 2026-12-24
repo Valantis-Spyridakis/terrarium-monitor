@@ -468,7 +468,7 @@ const Scene = (() => {
     if (!layers) return;
     const moving = motion !== 'off', wind = moving ? 1 : 0;
     ctx.globalCompositeOperation = 'source-over';
-    const holiday = state.holiday, room = { dot, frame, moving, cx, day: layers.day, date: state.date };
+    const holiday = state.holiday, room = { dot, pic: (img, x, y) => ctx.drawImage(img, x, y), frame, moving, cx, day: layers.day, date: state.date };
     ctx.drawImage(layers.back, 0, 0);
     if (holiday && holiday.window) holiday.window(room);
     const plants = z => PLANTS.forEach(([name, dx, y, flip, layer], i) => {

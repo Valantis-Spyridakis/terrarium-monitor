@@ -47,6 +47,44 @@
 [data-holiday="protoxronia"][data-theme="night"] {
   --bg1: #14163a; --bg2: #171a42; --frame: #a77f2b; --frame-hi: #d9b75a; --frame-lo: #6b4f18; --accent: #f2cf5b; --on-accent: #241a02;
 }
+[data-holiday="ierarxes"][data-theme="day"] {
+  --bg1: #41705c; --bg2: #3b6855; --on-bg: #f4f2dc; --frame: #b0703f; --frame-hi: #d9a063; --frame-lo: #85502b; --accent: #2a5f9c; --on-accent: #fff6e8;
+}
+[data-holiday="ierarxes"][data-theme="night"] {
+  --bg1: #12261e; --bg2: #152c23; --on-bg: #dbe7d6; --frame: #7d5633; --frame-hi: #ab7c4e; --frame-lo: #523619; --accent: #8fc4f0; --on-accent: #0a1a2b;
+}
+[data-holiday="apokries"][data-theme="day"] {
+  --bg1: #cfa9d6; --bg2: #c69ccf; --on-bg: #2b1233; --frame: #6a3f9c; --frame-hi: #a77bd6; --frame-lo: #47276e; --accent: #a8286f; --on-accent: #fff6e8;
+}
+[data-holiday="apokries"][data-theme="night"] {
+  --bg1: #251639; --bg2: #2a1a40; --on-bg: #ecdcf5; --frame: #6a45a0; --frame-hi: #9b78d0; --frame-lo: #442a6b; --accent: #ff9ad0; --on-accent: #2a0d1c;
+}
+[data-holiday="kathara"][data-theme="day"] {
+  --bg1: #a3d3ec; --bg2: #97cae6; --on-bg: #0f2a3a; --frame: #d9822b; --frame-hi: #ffc06a; --frame-lo: #9c5a14; --accent: #1f62a0; --on-accent: #fff6e8;
+}
+[data-holiday="kathara"][data-theme="night"] {
+  --bg1: #10263a; --bg2: #132b42; --on-bg: #d8e8f2; --frame: #a3661f; --frame-hi: #d99a4a; --frame-lo: #6e4313; --accent: #ffc06a; --on-accent: #2a1602;
+}
+[data-holiday="martiou25"][data-theme="day"],
+[data-holiday="oktovriou28"][data-theme="day"] {
+  --bg1: #a9cdea; --bg2: #9dc4e5; --on-bg: #0c2440; --frame: #1f5fa8; --frame-hi: #6aa5de; --frame-lo: #123f78; --accent: #0d5eaf; --on-accent: #ffffff;
+}
+[data-holiday="martiou25"][data-theme="night"],
+[data-holiday="oktovriou28"][data-theme="night"] {
+  --bg1: #0c1d3a; --bg2: #0f2344; --on-bg: #dbe9f7; --frame: #2a62a5; --frame-hi: #5d93d1; --frame-lo: #173e6e; --accent: #8cc2f5; --on-accent: #07182d;
+}
+[data-holiday="pasxa"][data-theme="day"] {
+  --bg1: #bcd98d; --bg2: #b1d080; --on-bg: #1d2f0f; --frame: #a83a63; --frame-hi: #e184a6; --frame-lo: #742243; --accent: #b3202f; --on-accent: #fff6e8;
+}
+[data-holiday="pasxa"][data-theme="night"] {
+  --bg1: #1a2a17; --bg2: #1e301a; --on-bg: #dfe9cf; --frame: #8c3557; --frame-hi: #c76d92; --frame-lo: #5c1f39; --accent: #ff9a9f; --on-accent: #2e0a0d;
+}
+[data-holiday="protomagia"][data-theme="day"] {
+  --bg1: #f2d784; --bg2: #edcf75; --on-bg: #33260a; --frame: #4f9a3a; --frame-hi: #94d65c; --frame-lo: #2f6a2c; --accent: #b02d69; --on-accent: #fff6e8;
+}
+[data-holiday="protomagia"][data-theme="night"] {
+  --bg1: #2a2410; --bg2: #302913; --on-bg: #efe6c4; --frame: #3f7a33; --frame-hi: #74b356; --frame-lo: #264f20; --accent: #f27bb4; --on-accent: #2a0d1c;
+}
 
 [data-theme="gb"] .ic, [data-theme="gb"] .plant-pic canvas, [data-theme="gb"] .frog { filter: grayscale(1) sepia(1) hue-rotate(45deg) saturate(3) brightness(.8); }
 
@@ -322,6 +360,7 @@ legend { font-weight: 700; margin-bottom: 6px; }
 .kiosk .scene { display: grid; place-content: center; min-height: 0; }
 .kiosk .dialog { min-height: 0; padding: 10px 18px; }
 .kiosk .dialog-text p { max-width: none; }
+[data-holiday] .kiosk canvas.frog { width: 54px; }   /* με το καπέλο ψηλώνει, και αλλιώς θα μίκραινε η σκηνή */
 .kiosk .cards { gap: 0; background: var(--ink); }
 .kiosk .card { margin: 4px; box-shadow: none; }
 .kiosk .card canvas, .kiosk .card .trend { display: none; }
