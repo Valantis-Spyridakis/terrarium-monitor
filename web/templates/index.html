@@ -30,7 +30,9 @@
     <a href="#grafimata"><i class="gl g-chart"></i><span>Γραφήματα</span></a>
     <a href="#fyta"><i class="gl g-leaf"></i><span>Φυτά</span></a>
     <a href="#rekor"><i class="gl g-trophy"></i><span>Ρεκόρ</span></a>
+    {%- if not public %}
     <a href="#systima"><i class="gl g-gear"></i><span>Σύστημα</span></a>
+    {%- endif %}
   </nav>
   <div class="tools">
     <button class="btn square" id="theme" type="button"><i class="gl"></i></button>
@@ -128,9 +130,12 @@
       <div class="panel box"><h2>Ρεκόρ μετρήσεων</h2><div id="records"></div></div>
       <div class="panel box"><h2>Ημέρες χωρίς προβλήματα</h2><div id="calm-log"></div></div>
     </div>
+    {%- if not public %}
     <div class="panel box"><h2>Επιτεύγματα <span id="badge-count"></span></h2><div class="badges" id="badges"></div></div>
+    {%- endif %}
   </section>
 
+  {%- if not public %}
   <!-- Σύστημα -->
   <section class="view" id="v-systima" hidden>
     <div class="cols">
@@ -147,6 +152,7 @@
       <form id="limits"></form>
     </div>
   </section>
+  {%- endif %}
 </main>
 
 <footer class="foot">
@@ -162,6 +168,7 @@
 <script src="{{ asset('js/sprites.js') }}" defer></script>
 <script src="{{ asset('js/scene.js') }}" defer></script>
 <script src="{{ asset('js/charts.js') }}" defer></script>
-<script src="{{ asset('js/app.js') }}" defer></script>
+{% if public %}<script src="{{ asset('js/thingspeak.js') }}" defer></script>
+{% endif %}<script src="{{ asset('js/app.js') }}" defer></script>
 </body>
 </html>

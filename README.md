@@ -14,6 +14,9 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 
 ![Το terrarium με τους αισθητήρες](docs/images/terrarium.jpg)
 
+**[Δες το site](https://valantis-spyridakis.github.io/terrarium-monitor/)**: η δημόσια
+έκδοση, με τις μετρήσεις από το ThingSpeak.
+
 **[Αναλυτική τεκμηρίωση](docs/DOCUMENTATION.md)**: υλικά, συνδεσμολογία, 3D μοντέλα,
 βάση δεδομένων, site, ThingSpeak και αντιμετώπιση προβλημάτων.
 
@@ -50,6 +53,8 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 - Ρεκόρ μετρήσεων και επιτεύγματα.
 - Τα γραφικά σχεδιάζονται στον browser του επισκέπτη, οπότε το Pi (1 GB RAM) δεν επιβαρύνεται.
 - Δουλεύει και χωρίς internet, αφού όλα βρίσκονται στο Pi.
+- Υπάρχει και [δημόσια έκδοση](docs/DOCUMENTATION.md#δημόσια-έκδοση-github-pages) στο GitHub
+  Pages, που ανοίγει από οπουδήποτε και διαβάζει τις μετρήσεις από το ThingSpeak.
 
 Τα όρια και τα φυτά αλλάζουν στο [`web/config.py`](web/config.py).
 
@@ -125,7 +130,8 @@ cd ~/terrarium-monitor && .venv/bin/python scripts/calibrate.py
 ## ThingSpeak (προβολή από έξω)
 Μετά από κάθε μέτρηση το `read_sensors.py` στέλνει τις τιμές στο κανάλι ThingSpeak,
 ώστε να φαίνονται από οπουδήποτε χωρίς να ανοίξει το Pi στο internet. Τι περιέχει κάθε
-field γράφεται στην [τεκμηρίωση](docs/DOCUMENTATION.md#9-thingspeak).
+field γράφεται στην [τεκμηρίωση](docs/DOCUMENTATION.md#9-thingspeak). Από εκεί τις διαβάζει
+και το [δημόσιο site](https://valantis-spyridakis.github.io/terrarium-monitor/).
 
 Το `install.sh` ζητάει το **Write API Key** και το αποθηκεύει στο αρχείο
 `thingspeak.key`, που δεν ανεβαίνει ποτέ στο GitHub. Αν δεν δοθεί κλειδί,

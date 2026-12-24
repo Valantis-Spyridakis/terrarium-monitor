@@ -150,13 +150,18 @@ def cache_static(resp):
     return resp
 
 
-@app.route("/")
-def index():
-    return render_template("index.html", asset=asset, config={
+def page_config():
+    """Οι ρυθμίσεις του config.py που χρειάζεται η σελίδα. Τις παίρνει και η δημόσια έκδοση (scripts/build_public.py)."""
+    return {
         "limits": config.LIMITS,
         "lightOnLux": config.LIGHT_ON_LUX,
         "plants": config.PLANTS,
-    })
+    }
+
+
+@app.route("/")
+def index():
+    return render_template("index.html", asset=asset, config=page_config())
 
 
 # ---------- API ----------

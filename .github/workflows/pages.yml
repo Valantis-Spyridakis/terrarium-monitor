@@ -1,0 +1,46 @@
+# Δημοσιεύει τη δημόσια έκδοση του site στο GitHub Pages, κάθε φορά που αλλάζει στο main.
+# Χρειάζεται μία φορά: Settings → Pages → Source → GitHub Actions
+name: Δημόσιο site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "scripts/build_public.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v5
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet flask
+          .venv/bin/python scripts/build_public.py _site
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
