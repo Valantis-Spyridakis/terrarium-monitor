@@ -153,14 +153,10 @@
     });
   }
 
-  // ---------- Υγεία, σκηνή ----------
+  // ---------- Σκηνή ----------
 
   function renderScene() {
     const all = METRICS.map(reading), by = k => reading(metric(k));
-    let score = all.reduce((s, r) => s + ({ good: 1, warn: 0.5 }[r.level] || 0), 0);
-    $('hearts').replaceChildren(...[0, 1, 2, 3, 4].map(i => icon(score - i >= 1 ? 'heart' : score - i === 0.5 ? 'heartHalf' : 'heartEmpty')));
-    $('hearts').setAttribute('aria-label', `Υγεία τεραρίου: ${num(score, score % 1 ? 1 : 0)} στα 5`);
-
     const soil = by('percentage'), co2 = by('co2'), temp = by('temperature'), d = new Date(now());
     Scene.set({
       lux: by('lux').value, humidity: by('humidity').value, co2: co2.value, temperature: temp.value, soil: soil.value,

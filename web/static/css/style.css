@@ -102,9 +102,7 @@ main { flex: 1; width: 100%; max-width: 1272px; margin: 0 auto; padding: 20px 16
 .scene { position: relative; overflow: hidden; background: var(--ink); }
 .spot { position: absolute; background: none; border: 0; cursor: pointer; }
 .spot:hover, .spot:focus-visible { outline: 3px dashed #fff8d8; outline-offset: 1px; box-shadow: 0 0 0 1px #33211a; }
-.hud { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 12px; pointer-events: none; }
-.hearts { display: flex; gap: 2px; background: rgb(20 14 12 / .62); padding: 5px 8px; }
-.hearts .ic { width: 24px; height: 24px; }
+.hud { position: absolute; inset: 0 0 auto; display: flex; justify-content: flex-end; align-items: flex-start; padding: 10px 12px; pointer-events: none; }
 .clock { font: 16px/1 'Press Start 2P', monospace; color: #fff8d8; background: rgb(20 14 12 / .62); padding: 10px; }
 
 .dialog { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 14px 18px; min-height: 112px; border-top: var(--u) solid var(--frame); }
@@ -275,7 +273,6 @@ legend { font-weight: 700; margin-bottom: 6px; }
 .kiosk .card { margin: 4px; box-shadow: none; }
 .kiosk .card canvas, .kiosk .card .trend { display: none; }
 .kiosk .hud { padding: 16px 20px; gap: 12px; }
-.kiosk .hearts { margin-right: auto; }
 
 @media (max-width: 1080px) {
   .cards { grid-template-columns: repeat(6, 1fr); }
@@ -298,7 +295,6 @@ legend { font-weight: 700; margin-bottom: 6px; }
   #portrait { width: 54px; height: 45px; }
   .dialog-text p { font-size: 21px; min-height: 4em; }
   .dialog-actions { grid-column: 1 / -1; }
-  .hearts .ic { width: 18px; height: 18px; }
   .hud { padding: 6px; }
   .clock { font-size: 10px; padding: 9px 8px; }
   .cards { grid-template-columns: 1fr 1fr; gap: 6px; }
