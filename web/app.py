@@ -235,7 +235,7 @@ def history():
 
 @app.route("/api/hourly")
 def hourly():
-    """Μέσος όρος ανά ώρα για τις τελευταίες N ημέρες (για τον χάρτη ημέρας-ώρας)."""
+    """Μέσος όρος ανά ώρα για τις τελευταίες N ημέρες."""
     try:
         days = min(60, max(1, int(request.args.get("days", 14))))
     except ValueError:
@@ -259,7 +259,7 @@ def hourly():
     return cached_json(("hourly", days), 600, build)
 
 
-# ---------- Σύνοψη: ρεκόρ, παράσημα, μέρες χωρίς προβλήματα ----------
+# ---------- Σύνοψη: ρεκόρ, επιτεύγματα, ημέρες χωρίς προβλήματα ----------
 
 def count_outside(*cols):
     """Στήλες SQL που μετρούν πόσες μετρήσεις της ημέρας ήταν κάτω ή πάνω από τα ανεκτά όρια."""
@@ -337,7 +337,7 @@ def day_problems(rows, today):
     found = []
     most = max(r["n"] for r in rows.values() if r)
     for key, r in rows.items():
-        # Όλοι οι αισθητήρες διαβάζονται μαζί: όποιος έδωσε λιγότερες από τις μισές μετρήσεις, σιωπούσε
+        # Όλοι οι αισθητήρες διαβάζονται μαζί: όποιος έδωσε λιγότερες από τις μισές μετρήσεις, δεν λειτουργούσε σωστά
         if most >= 4 and (r["n"] if r else 0) < most / 2:
             found.append({"silent": key})
     for key, col in (("scd30", "co2"), ("scd30", "temperature"), ("scd30", "humidity"), ("soil", "percentage")):
@@ -357,7 +357,7 @@ def day_problems(rows, today):
 
 
 def calm_days(days):
-    """Μέρες χωρίς προβλήματα: πόσες στη σειρά τώρα, το καλύτερο σερί και τι έγινε κάθε ημέρα."""
+    """Ημέρες χωρίς προβλήματα: πόσες συνεχόμενες τώρα, οι περισσότερες ως σήμερα και τι έγινε κάθε ημέρα."""
     by_day = {key: {r["day"]: r for r in rows} for key, rows in days.items() if rows}
     log = []   # (ημέρα, None = καμία μέτρηση ή λίστα με τα προβλήματά της)
     if by_day:
@@ -374,7 +374,7 @@ def calm_days(days):
     ended = log[:-1] if log and log[-1][1] is None else log   # λίγο μετά τα μεσάνυχτα δεν υπάρχει ακόμη μέτρηση
     best = run = 0
     for _, problems in ended:
-        run = run + 1 if problems == [] else 0   # χωρίς μετρήσεις δεν ξέρουμε, οπότε το σερί σταματάει
+        run = run + 1 if problems == [] else 0   # χωρίς μετρήσεις δεν ξέρουμε, οπότε η καταμέτρηση αρχίζει ξανά
         best = max(best, run)
     return {
         "current": run,
@@ -403,7 +403,7 @@ def summary():
 
         limits = config.LIMITS
         soil_min = limits["soil"]["ok"][0] or 0
-        # παράσημο -> [πού βρίσκεται, στόχος]
+        # επίτευγμα -> [πού βρίσκεται, στόχος]
         badges = {
             "first":  [min(total, 1), 1],
             "k1":     [total, 1000],

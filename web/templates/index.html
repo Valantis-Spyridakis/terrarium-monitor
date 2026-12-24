@@ -66,7 +66,7 @@
       </div>
     </div>
     <div class="fresh">
-      <span id="fresh-text">Φορτώνω τις μετρήσεις…</span>
+      <span id="fresh-text">Φόρτωση των μετρήσεων…</span>
       <span class="blocks" id="fresh-bar" aria-hidden="true"></span>
       <span id="fresh-next"></span>
     </div>
@@ -85,31 +85,32 @@
         <button class="btn" type="button" data-h="0">Όλα</button>
       </div>
       <div class="group" role="group" aria-label="Μετακίνηση στον χρόνο">
-        <button class="btn square" type="button" data-act="prev" title="Πιο πριν" aria-label="Πιο πριν"><i class="gl g-prev"></i></button>
-        <button class="btn square" type="button" data-act="next" title="Πιο μετά" aria-label="Πιο μετά"><i class="gl g-next"></i></button>
+        <button class="btn square" type="button" data-act="prev" title="Προηγούμενο διάστημα" aria-label="Προηγούμενο διάστημα"><i class="gl g-prev"></i></button>
+        <button class="btn square" type="button" data-act="next" title="Επόμενο διάστημα" aria-label="Επόμενο διάστημα"><i class="gl g-next"></i></button>
         <button class="btn square" type="button" data-act="in" title="Μεγέθυνση" aria-label="Μεγέθυνση"><i class="gl g-plus"></i></button>
         <button class="btn square" type="button" data-act="out" title="Σμίκρυνση" aria-label="Σμίκρυνση"><i class="gl g-minus"></i></button>
-        <button class="btn square" type="button" data-act="reset" title="Επαναφορά" aria-label="Επαναφορά"><i class="gl g-reset"></i></button>
+        <button class="btn square" type="button" data-act="reset" title="Επαναφορά στις τελευταίες 24 ώρες" aria-label="Επαναφορά στις τελευταίες 24 ώρες"><i class="gl g-reset"></i></button>
       </div>
       <button class="btn" type="button" id="ghost" aria-pressed="false" title="Σύγκριση με το αμέσως προηγούμενο διάστημα"><i class="gl g-ghost"></i> Σύγκριση</button>
       <details>
-        <summary class="btn"><i class="gl g-table"></i> Ημερομηνίες</summary>
+        <summary class="btn"><i class="gl g-table"></i> Επιλογή ημερομηνιών</summary>
         <form class="group custom" id="custom">
           <label>Από <input type="datetime-local" id="from" required></label>
           <label>έως <input type="datetime-local" id="to" required></label>
-          <button class="btn" type="submit">Δείξε</button>
+          <button class="btn" type="submit">Εμφάνιση</button>
         </form>
       </details>
     </div>
     <p class="info" id="info"></p>
     <div class="charts" id="charts"></div>
-    <p class="info"><span class="mouse">Σύρε με το ποντίκι πάνω σε ένα γράφημα για μεγέθυνση.</span><span class="touch">Σύρε το δάχτυλο πάνω σε ένα γράφημα για να δεις τις τιμές.</span> Οι σκούρες ζώνες είναι νύχτα.</p>
+    <p class="info"><span class="mouse">Σύρε με το ποντίκι πάνω σε ένα γράφημα για να μεγεθύνεις το διάστημα που σε ενδιαφέρει.</span><span class="touch">Σύρε το δάχτυλό σου πάνω σε ένα γράφημα για να δεις τις τιμές.</span> Οι σκούρες ζώνες δείχνουν τη νύχτα, από τη δύση έως την ανατολή του ήλιου. Όπου η γραμμή διακόπτεται, δεν υπάρχουν μετρήσεις.</p>
 
     <div class="panel box">
       <div class="box-head">
-        <h2>Χάρτης ημέρας και ώρας</h2>
+        <h2>Μέσος όρος ανά ώρα</h2>
         <div class="group" id="heat-pick" role="group" aria-label="Μέτρηση"></div>
       </div>
+      <p>Κάθε γραμμή είναι μία από τις 14 τελευταίες ημέρες και κάθε τετράγωνο μία ώρα της. Όσο πιο έντονο είναι το χρώμα, τόσο υψηλότερος είναι ο μέσος όρος εκείνης της ώρας.</p>
       <div class="heat" id="heat"></div>
       <div class="heat-legend" id="heat-legend"></div>
     </div>
@@ -118,16 +119,16 @@
   <!-- Φυτά -->
   <section class="view" id="v-fyta" hidden>
     <div class="plants" id="plants"></div>
-    <p class="info">Τα όρια είναι ενδεικτικά, από γενικές οδηγίες φροντίδας. Αλλάζουν στο αρχείο <code>web/config.py</code>.</p>
+    <p class="info">Οι ιδανικές συνθήκες είναι ενδεικτικές και βασίζονται σε γενικές οδηγίες φροντίδας. Αλλάζουν στο αρχείο <code>web/config.py</code>.</p>
   </section>
 
   <!-- Ρεκόρ -->
   <section class="view" id="v-rekor" hidden>
     <div class="cols">
-      <div class="panel box"><h2>Ρεκόρ</h2><div id="records"></div></div>
-      <div class="panel box"><h2>Μέρες χωρίς προβλήματα</h2><div id="calm-log"></div></div>
+      <div class="panel box"><h2>Ρεκόρ μετρήσεων</h2><div id="records"></div></div>
+      <div class="panel box"><h2>Ημέρες χωρίς προβλήματα</h2><div id="calm-log"></div></div>
     </div>
-    <div class="panel box"><h2>Παράσημα <span id="badge-count"></span></h2><div class="badges" id="badges"></div></div>
+    <div class="panel box"><h2>Επιτεύγματα <span id="badge-count"></span></h2><div class="badges" id="badges"></div></div>
   </section>
 
   <!-- Σύστημα -->
@@ -138,10 +139,10 @@
     </div>
     <div class="panel box">
       <h2>Ρυθμίσεις</h2>
-      <p>Ισχύουν μόνο σε αυτή τη συσκευή. Για να αλλάξουν τα όρια για όλους, άλλαξε το αρχείο <code>web/config.py</code>.</p>
+      <p>Οι ρυθμίσεις ισχύουν μόνο σε αυτή τη συσκευή. Μέσα στα ιδανικά όρια η ένδειξη είναι πράσινη, μέσα στα ανεκτά κίτρινη και έξω από αυτά κόκκινη. Για να αλλάξουν τα όρια για όλους τους επισκέπτες, πρέπει να αλλάξει το αρχείο <code>web/config.py</code>.</p>
       <div class="settings">
         <fieldset id="set-theme"><legend>Εμφάνιση</legend></fieldset>
-        <fieldset id="set-motion"><legend>Κίνηση</legend></fieldset>
+        <fieldset id="set-motion"><legend>Κίνηση στην εικόνα</legend></fieldset>
       </div>
       <form id="limits"></form>
     </div>

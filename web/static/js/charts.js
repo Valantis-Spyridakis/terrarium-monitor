@@ -225,7 +225,7 @@ const Charts = (() => {
       this.tipValue.textContent = `${this.o.format(p.v, this.o.dec)} ${this.o.unit}`;
       this.tipTime.textContent = this.o.formatTime(p.t);
       const old = this.ghost[nearest(this.ghost, p.t)];
-      this.tipGhost.textContent = old && Math.abs(old.t - p.t) <= this.gap ? `πριν: ${this.o.format(old.v, this.o.dec)}` : '';
+      this.tipGhost.textContent = old && Math.abs(old.t - p.t) <= this.gap ? `προηγούμενο: ${this.o.format(old.v, this.o.dec)}` : '';
       const px = X / dpr, w = this.tip.offsetWidth, max = this.box.clientWidth;
       this.tip.style.left = Math.max(0, px + 14 + w > max ? px - 14 - w : px + 14) + 'px';
     }
