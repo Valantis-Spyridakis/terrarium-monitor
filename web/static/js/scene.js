@@ -536,12 +536,12 @@ const Scene = (() => {
     } else if (state.temperature != null && state.hot) {
       dot(cx - 13, 98 + (moving ? Math.floor(frame / 3) % 6 : 0), '#8fd4ff', 1, 2);
     }
-    if (theme === 'gb') gameboy();
+    if (theme === 'gb') retro();
   }
 
-  // Τέσσερις πράσινες αποχρώσεις, όπως στο πρώτο Game Boy
+  // Τέσσερις πράσινες αποχρώσεις, όπως στις παλιές φορητές κονσόλες
   const GB = ['#0f380f', '#306230', '#8bac0f', '#a8c81c'].map(rgb);
-  function gameboy() {
+  function retro() {
     const img = ctx.getImageData(0, 0, W, H), d = img.data, gain = layers.lamp || layers.day > 0.5 ? 3.3 : 4.8;
     for (let i = 0, p = 0; i < d.length; i += 4, p++) {
       const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255 * gain - 0.15;
