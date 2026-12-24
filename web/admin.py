@@ -34,6 +34,7 @@ SOCKET = "/run/terrarium-manage.sock"
 
 COOKIE = "terrarium_admin"
 IDLE = 30 * 60            # μετά από τόση ώρα χωρίς χρήση, ζητάει ξανά τον κωδικό (δευτερόλεπτα)
+LONGEST = 8 * 60 * 60     # το ίδιο μετά από τόση ώρα συνολικά, ακόμα κι αν χρησιμοποιείται συνέχεια
 ROUNDS = 200_000          # πόσο αργά υπολογίζεται το αποτύπωμα, ώστε να μη δοκιμάζονται γρήγορα πολλοί κωδικοί
 MIN_CODE = 6
 TRIES, LOCKED = 5, 5 * 60      # μετά από τόσους λάθος κωδικούς, η ίδια συσκευή περιμένει 5 λεπτά
@@ -85,22 +86,26 @@ def signer(data):
     return URLSafeTimedSerializer(data["secret"], salt="terrarium-admin")
 
 
-def logged_in():
+_closed = {}     # όσες συνδέσεις έκλεισαν με το «Κλείδωμα»: αριθμός -> πότε είχαν ανοίξει
+
+
+def session():
+    """Η σύνδεση αυτού του browser, ως [αριθμός, πότε δόθηκε ο κωδικός], ή None αν δεν ισχύει."""
     data, token = load_code(), request.cookies.get(COOKIE)
     if not data or not token:
-        return False
+        return None
     try:
-        signer(data).loads(token, max_age=IDLE)
-        return True
-    except BadSignature:
-        return False
+        number, started = signer(data).loads(token, max_age=IDLE)
+    except (BadSignature, TypeError):      # TypeError: cookie από παλιότερη έκδοση
+        return None
+    return None if number in _closed or time.time() - started > LONGEST else [number, started]
 
 
-def set_cookie(resp):
+def set_cookie(resp, current):
     """Η σύνδεση μένει στον browser και όχι στη μνήμη του Pi, ώστε να αντέχει την επανεκκίνηση του site."""
     data = load_code()
-    if data:
-        resp.set_cookie(COOKIE, signer(data).dumps(1), httponly=True, samesite="Strict", path=bp.url_prefix)
+    if data and current:
+        resp.set_cookie(COOKIE, signer(data).dumps(current), httponly=True, samesite="Strict", path=bp.url_prefix)
     return resp
 
 
@@ -113,7 +118,7 @@ def guard():
             abort(403)
         if not isinstance(request.get_json(silent=True), dict):
             abort(400)
-    if request.endpoint not in ("admin.state", "admin.login") and not logged_in():
+    if request.endpoint not in ("admin.state", "admin.login") and not session():
         return jsonify(error="Η σύνδεση έληξε. Γράψε ξανά τον κωδικό.", locked=True), 401
 
 
@@ -121,7 +126,7 @@ def guard():
 def after(resp):
     resp.headers["Cache-Control"] = "no-store"
     if resp.status_code == 200 and request.endpoint not in ("admin.state", "admin.login", "admin.logout"):
-        set_cookie(resp)      # όσο χρησιμοποιείται, η σύνδεση ανανεώνεται
+        set_cookie(resp, session())      # όσο χρησιμοποιείται, η σύνδεση ανανεώνεται
     return resp
 
 
@@ -133,7 +138,7 @@ def refused(e):
 
 @bp.route("/state")
 def state():
-    return jsonify(code=bool(load_code()), open=logged_in())
+    return jsonify(code=bool(load_code()), open=bool(session()))
 
 
 @bp.route("/login", methods=["POST"])
@@ -148,7 +153,7 @@ def login():
                 del _tries[old]
             if hmac.compare_digest(digest(str(request.json.get("code", "")), data["salt"]), data["hash"]):
                 _tries.pop(address, None)
-                return set_cookie(jsonify(ok=True))
+                return set_cookie(jsonify(ok=True), [secrets.token_hex(8), int(time.time())])
             _tries[address] = (_tries.get(address, (0, 0))[0] + 1, time.monotonic())
             wait = seconds_to_wait(address)
             if wait:
@@ -161,6 +166,11 @@ def login():
 
 @bp.route("/logout", methods=["POST"])
 def logout():
+    # Το cookie σβήνεται από τον browser, αλλά κάποιος μπορεί να έχει κρατήσει αντίγραφό του
+    number, started = session()
+    for old in [n for n, opened in _closed.items() if time.time() - opened > LONGEST]:
+        del _closed[old]
+    _closed[number] = started
     resp = jsonify(ok=True)
     resp.delete_cookie(COOKIE, path=bp.url_prefix)
     return resp

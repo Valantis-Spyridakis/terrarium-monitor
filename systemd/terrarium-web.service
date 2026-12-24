@@ -10,5 +10,14 @@ ExecStart=@DIR@/.venv/bin/python @DIR@/web/app.py
 Restart=on-failure
 RestartSec=5
 
+# Το site γράφει μόνο στον φάκελο του project (ρυθμίσεις, κλειδί, βαθμονόμηση). Δεν αλλάζει τη βάση ούτε τον
+# κώδικα, γιατί μέρος του κώδικα τρέχει ως root. Έτσι, ένα κενό ασφαλείας στο site δεν δίνει όλο το Pi.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+ReadWritePaths=@DIR@
+ReadOnlyPaths=-@DIR@/scripts -@DIR@/web -@DIR@/systemd -@DIR@/.venv -@DIR@/.git -@DIR@/install.sh -@DIR@/database
+
 [Install]
 WantedBy=multi-user.target
