@@ -187,9 +187,12 @@
       co2Color: { good: '#6be05a', warn: '#ffc93c', bad: '#ff5a45' }[co2.level],
       hour: d.getHours() + d.getMinutes() / 60, date: d,
     });
-    const c = $('portrait').getContext('2d');
+    drawFrog($('portrait'), all.some(r => r.level === 'bad'));
+  }
+  function drawFrog(canvas, worry) {
+    const c = canvas.getContext('2d');
     c.clearRect(0, 0, 18, 15);
-    c.drawImage(Sprites.frog(all.some(r => r.level === 'bad') ? 'worry' : 'open'), 0, 0);
+    c.drawImage(Sprites.frog(worry ? 'worry' : 'open'), 0, 0);
   }
 
   /** Σημεία της σκηνής που πατιούνται: θέση σε pixels της σκηνής, ως προς το κέντρο του terrarium. */
@@ -556,9 +559,12 @@
 
   // ---------- Σύστημα ----------
 
+  let bootedAt = null;   // πότε άνοιξε το Pi
   async function loadPi() {
     let p;
     try { p = await api('pi'); } catch (e) { return; }
+    bootedAt = p.uptime_s == null ? null : Date.now() - p.uptime_s * 1000;
+    if (page === 'diaxeirisi') Admin.renderCards();
     const row = (label, value, part, hot) => h('div', { class: 'row' }, h('span', {}, label), h('b', {}, value), part == null ? null : meter(part, 24, null, hot));
     const used = p.mem_total_mb - p.mem_free_mb, disk = p.disk_total_gb - p.disk_free_gb;
     $('pi').replaceChildren(h('div', { class: 'rows' },
@@ -611,25 +617,40 @@
   }
 
   const LIMIT_ROWS = [['co2', CO2, 'ppm'], ['temperature', () => ['Θερμοκρασία'], '°C'], ['humidity', () => ['Υγρασία αέρα'], '%'], ['light', () => ['Φως'], 'ώρες το 24ωρο'], ['soil', () => ['Υγρασία εδάφους'], '%']];
+  /** Ο πίνακας με τα πεδία των ορίων. Τον χρησιμοποιεί και η Διαχείριση. */
+  function limitsTable(limits) {
+    const field = (k, set, i, label) => h('input', { type: 'number', step: 'any', name: `${k}.${set}.${i}`, value: limits[k][set][i], 'aria-label': label });
+    return h('div', { class: 'scroll' }, h('table', {},
+      h('thead', {}, h('tr', {}, ['Μέγεθος', 'Ιδανικό από', 'Ιδανικό έως', 'Ανεκτό από', 'Ανεκτό έως'].map(t => h('th', {}, t)))),
+      h('tbody', {}, LIMIT_ROWS.map(([k, name, unit]) => h('tr', {}, h('td', {}, name(), ` (${unit})`),
+        [['good', 0, 'ιδανικό από'], ['good', 1, 'ιδανικό έως'], ['ok', 0, 'ανεκτό από'], ['ok', 1, 'ανεκτό έως']].map(([set, i, t]) => h('td', {}, field(k, set, i, `${METRICS.find(m => m.limit === k).plain}: ${t}`))))))));
+  }
+  function readLimits(form) {
+    const limits = {};
+    LIMIT_ROWS.forEach(([k]) => { limits[k] = { good: [null, null], ok: [null, null] }; });
+    new FormData(form).forEach((v, name) => { const [k, set, i] = name.split('.'); limits[k][set][i] = v === '' ? null : Number(v); });
+    return limits;
+  }
   function renderLimits() {
-    const form = $('limits'), field = (k, set, i, label) => h('input', { type: 'number', step: 'any', name: `${k}.${set}.${i}`, value: limitsOf(k)[set][i], 'aria-label': label });
-    form.replaceChildren(
-      h('div', { class: 'scroll' }, h('table', {},
-        h('thead', {}, h('tr', {}, ['Μέγεθος', 'Ιδανικό από', 'Ιδανικό έως', 'Ανεκτό από', 'Ανεκτό έως'].map(t => h('th', {}, t)))),
-        h('tbody', {}, LIMIT_ROWS.map(([k, name, unit]) => h('tr', {}, h('td', {}, name(), ` (${unit})`),
-          [['good', 0, 'ιδανικό από'], ['good', 1, 'ιδανικό έως'], ['ok', 0, 'ανεκτό από'], ['ok', 1, 'ανεκτό έως']].map(([set, i, t]) => h('td', {}, field(k, set, i, `${METRICS.find(m => m.limit === k).plain}: ${t}`)))))))),
+    $('limits').replaceChildren(limitsTable(Object.fromEntries(LIMIT_ROWS.map(([k]) => [k, limitsOf(k)]))),
       h('div', { class: 'group' }, h('button', { class: 'btn main', type: 'submit' }, 'Αποθήκευση ορίων'),
         h('button', { class: 'btn', type: 'button', disabled: !saved.limits, onclick: () => { save({ limits: undefined }); limitsChanged('Ισχύουν ξανά τα αρχικά όρια.'); } }, 'Επαναφορά αρχικών ορίων'),
         h('span', { id: 'limits-note', role: 'status' }, 'Αν ένα πεδίο μείνει κενό, δεν ισχύει όριο από εκείνη την πλευρά.')));
   }
   function limitsChanged(note) { renderLimits(); renderAll(); sayIndex = 0; say(messages()[0]); $('limits-note').textContent = note; }
-  if (!PUBLIC) $('limits').addEventListener('submit', e => {
-    e.preventDefault();
-    const limits = {};
-    LIMIT_ROWS.forEach(([k]) => { limits[k] = { good: [null, null], ok: [null, null] }; });
-    new FormData(e.target).forEach((v, name) => { const [k, set, i] = name.split('.'); limits[k][set][i] = v === '' ? null : Number(v); });
-    save({ limits });
-    limitsChanged('Τα νέα όρια αποθηκεύτηκαν.');
+  if (!PUBLIC) $('limits').addEventListener('submit', e => { e.preventDefault(); save({ limits: readLimits(e.target) }); limitsChanged('Τα νέα όρια αποθηκεύτηκαν.'); });
+
+  // ---------- Διαχείριση ----------
+
+  if (!PUBLIC) Admin.init($('v-diaxeirisi'), {
+    h, icon, glyph, span, time, date, parse, now, limitsTable, readLimits,
+    frog: drawFrog,
+    refresh: () => refresh(),
+    uptime: () => bootedAt && span(Date.now() - bootedAt),
+    lastReading: () => Math.max(...Object.keys(SENSOR_NAMES).map(stampOf)) || null,
+    silent: () => store.latest ? Object.keys(SENSOR_NAMES).filter(isStale).map(src => SENSOR_NAMES[src]) : [],
+    /** Άλλαξαν τα όρια για όλους: ισχύουν αμέσως κι εδώ, αντί για όσα είχε κρατήσει μόνο αυτή η συσκευή. */
+    limitsSaved(limits) { CONFIG.limits = limits; save({ limits: undefined }); done.summary = null; limitsChanged(''); },
   });
 
   // ---------- Πλήρης οθόνη ----------
@@ -650,7 +671,7 @@
 
   // ---------- Σελίδες και ανανέωση ----------
 
-  const VIEWS = ['arxiki', 'grafimata', 'fyta', 'rekor', ...(PUBLIC ? [] : ['systima'])];
+  const VIEWS = ['arxiki', 'grafimata', 'fyta', 'rekor', ...(PUBLIC ? [] : ['systima', 'diaxeirisi'])];
   let page = 'arxiki', target = null;
   const done = {};   // για ποια μέτρηση έχει ήδη φορτώσει κάθε κομμάτι
 
@@ -665,6 +686,7 @@
     renderScene(); renderCards(); renderFresh();
     if (page === 'fyta') renderPlants(target);
     if (page === 'systima') renderSensors();
+    if (page === 'diaxeirisi') Admin.renderCards();
   }
   async function loadPage() {
     if (!store.latest) return;
@@ -676,15 +698,16 @@
       fresh('day', async () => { try { store.day = await api('history?hours=24'); renderSparks(); } catch (e) { done.day = null; } });
     }
     if (page === 'arxiki' || page === 'rekor') fresh('summary', loadSummary);
-    if (page === 'systima') loadPi();
+    if (page === 'systima' || page === 'diaxeirisi') loadPi();
   }
   function route() {
     const [name, sub] = location.hash.slice(1).split('/');
     page = VIEWS.includes(name) ? name : 'arxiki'; target = sub || null;
     VIEWS.forEach(v => { $('v-' + v).hidden = v !== page; });
-    document.querySelectorAll('.tabs a').forEach(a => a.getAttribute('href') === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    document.querySelectorAll('.tabs a').forEach(a => a.getAttribute('href') === '#' + (page === 'diaxeirisi' ? 'systima' : page) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     renderAll(); loadPage();
     if (page === 'systima') renderLimits();
+    if (page === 'diaxeirisi') Admin.show();
     const el = target && ($('chart-' + target) || $('plant-' + target));
     if (el) el.scrollIntoView({ block: 'center' }); else window.scrollTo(0, 0);
   }

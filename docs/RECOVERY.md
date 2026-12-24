@@ -7,6 +7,7 @@
 
 - `terrarium_ΗΜΕΡΟΜΗΝΙΑ_ΩΡΑ.db`: όλες οι μετρήσεις μέχρι εκείνη τη στιγμή
 - `calibration.json`: η βαθμονόμηση, αν έχει γίνει
+- `settings.json`: τα όρια των μετρήσεων, αν άλλαξαν από τη Διαχείριση του site
 - `thingspeak.key`: το κλειδί για το ThingSpeak, αν έχει δοθεί. Μην το δώσεις σε κανέναν
 - `README.txt`: αυτές οι οδηγίες
 
@@ -73,10 +74,10 @@ mkdir -p ~/terrarium-monitor/database && cp "$(ls -S /mnt/usb/terrarium-backup/t
 Αντιγράφει το μεγαλύτερο αντίγραφο, δηλαδή αυτό με τις περισσότερες μετρήσεις. Πρέπει να δεις
 το `terrarium.db` με το ίδιο μέγεθος.
 
-## 7. Επανάφερε τη βαθμονόμηση και το κλειδί
+## 7. Επανάφερε τη βαθμονόμηση, τα όρια και το κλειδί
 
 ```bash
-for f in calibration.json thingspeak.key; do [ -f /mnt/usb/terrarium-backup/$f ] && sudo install -o "$USER" -g "$(id -gn)" -m 600 /mnt/usb/terrarium-backup/$f ~/terrarium-monitor/$f && echo "Επαναφέρθηκε: $f"; done
+for f in calibration.json settings.json thingspeak.key; do [ -f /mnt/usb/terrarium-backup/$f ] && sudo install -o "$USER" -g "$(id -gn)" -m 600 /mnt/usb/terrarium-backup/$f ~/terrarium-monitor/$f && echo "Επαναφέρθηκε: $f"; done
 ```
 
 Πρέπει να δεις «Επαναφέρθηκε» για κάθε αρχείο που υπάρχει στο USB. Αν λείπει κάποιο, συνέχισε
@@ -103,7 +104,7 @@ cd ~/terrarium-monitor && AUTO_UPDATE=1 ./install.sh
 ```
 
 Αν επανάφερες το κλειδί, πρέπει να δεις «Υπάρχει ήδη κλειδί ThingSpeak». Στο τέλος ρωτάει σε ποιο USB θα αποθηκεύονται
-τα αντίγραφα: διάλεξε το ίδιο. Όταν γράψει «Έτοιμο!», κάνε επανεκκίνηση:
+τα αντίγραφα: διάλεξε το ίδιο. Μετά ζητάει έναν νέο κωδικό για τη Διαχείριση του site. Όταν γράψει «Έτοιμο!», κάνε επανεκκίνηση:
 
 ```bash
 sudo reboot

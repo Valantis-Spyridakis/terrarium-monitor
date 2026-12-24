@@ -234,5 +234,9 @@ calibration.json
 # USB backup settings (stay on the Pi)
 backup.json
 
+# Management page: hashed code, limits changed from the site (stay on the Pi)
+admin.json
+settings.json
+
 # Public site build (scripts/build_public.py)
 /_site/

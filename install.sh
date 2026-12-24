@@ -76,6 +76,13 @@ elif [[ -t 0 ]]; then
     || echo "   Η ρύθμιση των αντιγράφων δεν ολοκληρώθηκε. Η υπόλοιπη εγκατάσταση είναι εντάξει."
 fi
 
+echo "==> Διαχείριση από το site (προαιρετικό)"
+if [[ -s "$DIR/admin.json" ]]; then
+  echo "   Υπάρχει ήδη κωδικός."
+elif [[ -t 0 ]]; then
+  "$DIR/.venv/bin/python" "$DIR/scripts/set_code.py"
+fi
+
 IP="$(hostname -I | awk '{print $1}')"
 echo
 echo "Έτοιμο! Το site: http://$IP:5000"
