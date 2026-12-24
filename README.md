@@ -54,6 +54,7 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 | `arduino/moisture/` | Κώδικας για το Arduino (αισθητήρας εδάφους → USB) |
 | `scripts/read_sensors.py` | Διαβάζει όλους τους αισθητήρες και γράφει στη βάση |
 | `scripts/setup_db.py` | Φτιάχνει τη βάση και τους πίνακες |
+| `scripts/calibrate.py` | Βαθμονόμηση των αισθητήρων, με οδηγίες |
 | `web/` | Η ιστοσελίδα (Flask) στη θύρα 5000. Όρια και φυτά στο `web/config.py` |
 | `systemd/` | Ρυθμίσεις για αυτόματη εκκίνηση (τις εγκαθιστά το `install.sh`) |
 | `database/` | Η βάση `terrarium.db`. Φτιάχνεται στην εγκατάσταση, δεν ανεβαίνει στο GitHub |
@@ -86,8 +87,17 @@ sudo reboot
 
 ### Arduino
 Ανέβασε το `arduino/moisture/moisture.ino` με το Arduino IDE και σύνδεσε
-το Arduino στο Pi με USB. Αν αλλάξεις αισθητήρα, μέτρησε ξανά τις τιμές
-βαθμονόμησης `WET_VALUE` και `DRY_VALUE`.
+το Arduino στο Pi με USB.
+
+### Βαθμονόμηση
+
+```bash
+cd ~/terrarium-monitor && .venv/bin/python scripts/calibrate.py
+```
+
+Δίνει οδηγίες βήμα-βήμα για το CO₂, τη θερμοκρασία και την υγρασία εδάφους. Στο τέλος
+κλείνει την αυτόματη βαθμονόμηση του SCD30, που δεν ταιριάζει σε σφραγισμένο τεράριουμ.
+[Περισσότερα](docs/DOCUMENTATION.md#64-βαθμονόμηση-scriptscalibratepy)
 
 ### Συνδεσμολογία (I2C, όλα στα ίδια pins)
 
