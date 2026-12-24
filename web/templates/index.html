@@ -71,6 +71,7 @@
       <span class="blocks" id="fresh-bar" aria-hidden="true"></span>
       <span id="fresh-next"></span>
     </div>
+    <a class="calm panel" id="calm" href="#rekor" hidden></a>
     <div class="cards" id="cards"></div>
   </section>
 
@@ -103,7 +104,7 @@
     </div>
     <p class="info" id="info"></p>
     <div class="charts" id="charts"></div>
-    <p class="info"><span class="mouse">Σύρε με το ποντίκι πάνω σε ένα γράφημα για μεγέθυνση.</span><span class="touch">Σύρε το δάχτυλο πάνω σε ένα γράφημα για να δεις τις τιμές.</span> Οι σκούρες ζώνες είναι νύχτα και οι σταγόνες είναι ποτίσματα.</p>
+    <p class="info"><span class="mouse">Σύρε με το ποντίκι πάνω σε ένα γράφημα για μεγέθυνση.</span><span class="touch">Σύρε το δάχτυλο πάνω σε ένα γράφημα για να δεις τις τιμές.</span> Οι σκούρες ζώνες είναι νύχτα.</p>
 
     <div class="panel box">
       <div class="box-head">
@@ -125,7 +126,7 @@
   <section class="view" id="v-rekor" hidden>
     <div class="cols">
       <div class="panel box"><h2>Ρεκόρ</h2><div id="records"></div></div>
-      <div class="panel box"><h2>Ποτίσματα</h2><div id="waterings"></div></div>
+      <div class="panel box"><h2>Μέρες χωρίς προβλήματα</h2><div id="calm-log"></div></div>
     </div>
     <div class="panel box"><h2>Παράσημα <span id="badge-count"></span></h2><div class="badges" id="badges"></div></div>
   </section>
@@ -147,6 +148,15 @@
     </div>
   </section>
 </main>
+
+<footer class="foot">
+  <p>Υπεύθυνος του site και προγραμματιστής: <b>Χρυσοβαλάντης Σπυριδάκης</b></p>
+  <nav aria-label="Σύνδεσμοι του έργου">
+    <a class="btn" href="https://github.com/Valantis-Spyridakis/terrarium-monitor" target="_blank" rel="noopener"><i class="gl g-code"></i> GitHub</a>
+    <a class="btn" href="https://thingspeak.mathworks.com/channels/3625538" target="_blank" rel="noopener"><i class="gl g-chart"></i> ThingSpeak</a>
+    <a class="btn" href="https://github.com/Valantis-Spyridakis/terrarium-monitor/issues/new" target="_blank" rel="noopener"><i class="gl g-bug"></i> Αναφορά προβλήματος</a>
+  </nav>
+</footer>
 
 <script id="config" type="application/json">{{ config|tojson }}</script>
 <script src="{{ asset('js/sprites.js') }}" defer></script>

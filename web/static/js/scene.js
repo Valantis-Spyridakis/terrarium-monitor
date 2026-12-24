@@ -2,9 +2,9 @@
 /* Η σκηνή του τεραρίου. Ζωγραφίζεται σε μικρό canvas (~180 pixels ύψος) και μεγεθύνεται.
    Ό,τι δείχνει βγαίνει από τις μετρήσεις:
      φως → η λάμπα · υγρασία αέρα → σταγόνες και ομίχλη στο τζάμι · CO₂ → φυσαλίδες
-     χώμα → μέχρι πού είναι βρεγμένο, και αν τα φυτά είναι ζωηρά · ώρα → ο ουρανός στο παράθυρο */
+     χώμα → μέχρι πού είναι βρεγμένο, και αν φυτά και βρύα είναι ζωηρά · ώρα → ο ουρανός στο παράθυρο */
 const Scene = (() => {
-  const { Buf, rng, rgb, mix, dither, BAYER, frog, plant } = Sprites;
+  const { Buf, rng, rgb, mix, dither, BAYER, frog, plant, mossMound, spore } = Sprites;
   const H = 184, MIN_W = 214;
   const HALF = 98;                      // μισό πλάτος του τεραρίου
   const LID_BACK = 46, LID_FRONT = 60, BASE = 170;
@@ -31,7 +31,7 @@ const Scene = (() => {
   }
   // Το χώμα: πίσω άκρη της επιφάνειας και το σημείο που ακουμπάει στο μπροστινό τζάμι
   const groundBack = x => 118 + 3 * Math.sin((x - cx) / 26) - 5 * Math.exp(-(((x - cx - 50) / 30) ** 2));
-  const groundFront = x => front(x, 136, 4, 5) + 2 * Math.sin((x - cx) / 17 + 1);
+  const groundFront = x => front(x, 142, 4, 5) + 2 * Math.sin((x - cx) / 17 + 1);
   const pebbles = x => front(x, BASE - 12, 5, 8) + Math.round(Math.sin((x - cx) / 9));
 
   // ---------- Ήλιος και φεγγάρι ----------
@@ -155,8 +155,6 @@ const Scene = (() => {
           const t = (y - gb) / (gf - gb), r = R();
           const c = soil > 0.3 ? ['#2a1e17', '#382820', '#463226'] : ['#5a4330', '#6b5139', '#7d6145'];
           b.set(x, y, r < 0.12 ? c[2] : dither(x, y, t * 0.7) ? c[1] : c[0]);
-          const moss = Math.sin(x / 11) + Math.sin(y / 3 + x / 19);
-          if (moss > 0.55 && r > 0.35) b.set(x, y, state.dry > 1 ? (r > 0.8 ? '#9a8f42' : '#7d7434') : r > 0.85 ? '#86b84a' : r > 0.6 ? '#5f9438' : '#44702c');
         } else if (y < pb) {   // τομή του χώματος μέσα από το τζάμι
           const depth = (pb - y) / (pb - gf);   // 1 στην επιφάνεια, 0 στο χαλίκι
           const isWet = dither(x, y, (soil - depth) * 5 + 0.5), pal = isWet ? wet : dryC, r = R();
@@ -249,10 +247,27 @@ const Scene = (() => {
       });
     outline(cork, '#35261a');
     b.d.set(blend(b.d, stones.d)); b.d.set(blend(b.d, cork.d));
+  }
 
-    // αισθητήρας εδάφους (capacitive)
-    b.rect(cx + 53, 112, 6, 20, '#1d1f26'); b.rect(cx + 53, 112, 1, 20, '#4a4f5c'); b.rect(cx + 54, 108, 4, 4, '#f4f4ee');
-    b.rect(cx + 55, 116, 1, 11, '#d9b24a'); b.rect(cx + 57, 116, 1, 11, '#d9b24a');
+  // Βρύα: [x από το κέντρο, μισό πλάτος, ύψος, πόσα pixels πιο πίσω από το μπροστινό τζάμι]
+  const MOSS_BACK = [[-60, 14, 6, 18], [6, 16, 6, 18], [62, 15, 6, 18], [-86, 11, 8, 11], [-34, 13, 7, 12], [24, 13, 7, 11], [52, 11, 7, 10], [88, 9, 8, 10]];
+  const MOSS_FRONT = [[-72, 11, 8, 1], [-88, 9, 13, 0], [-52, 8, 6, 0], [15, 9, 9, 0], [29, 9, 6, 0], [48, 11, 11, 0], [91, 7, 12, 0]];
+  const SPORES = [[-91, 11, 6], [-86, 11, 7], [12, 7, 6], [17, 8, 5], [44, 9, 6], [50, 10, 7], [90, 10, 6]];   // [x, πόσο ψηλά ξεκινάει, ύψος]
+  function drawMoss(b, mounds) {
+    mounds.forEach(([dx, half, h, away], i) => mossMound(b, cx + dx, x => groundFront(x) + 2 - away, half, h, 40 + i * 7 + away, state.dry));
+  }
+  /** Βρύα πάνω στον κορμό και στον φελλό. */
+  function drawMossOnWood(b) {
+    [[-50, 11, 3, 114], [32, 7, 3, 98]].forEach(([dx, half, h, y], i) => mossMound(b, cx + dx, x => y - (x - cx - dx) * 0.15, half, h, 80 + i, state.dry));
+    mossMound(b, cx + 1, x => 119 + Math.abs(x - cx - 1) * 0.6, 8, 3, 90, state.dry);
+  }
+
+  /** Αισθητήρας εδάφους (capacitive), καρφωμένος στο χώμα. */
+  function drawProbe(b) {
+    const x = cx + 58;
+    b.curve(x + 2, 113, x + 1, 106, x - 3, 101, '#a83a34'); b.curve(x + 3, 113, x + 2, 106, x - 2, 101, '#2c2430');
+    b.rect(x, 116, 6, 24, '#1d1f26'); b.rect(x, 116, 1, 24, '#4a4f5c'); b.rect(x + 1, 112, 4, 4, '#f4f4ee');
+    b.rect(x + 2, 120, 1, 16, '#d9b24a'); b.rect(x + 4, 120, 1, 16, '#d9b24a');
   }
 
   function blend(dst, src) {
@@ -347,9 +362,13 @@ const Scene = (() => {
     const key = [W, day, lamp, wetStep, state.dry, state.date.toDateString()].join('|');
     if (key === layersKey) return;
     layersKey = key;
-    const back0 = new Buf(W, H), mid = new Buf(W, H), top = new Buf(W, H);
-    drawRoom(back0, day); drawInside(back0); drawHardscape(mid); drawCables(mid); drawFront(top);
-    layers = { back: back0.canvas(), mid: mid.canvas(), top: top.canvas(), light: lightMap(day, lamp), day, lamp };
+    const back0 = new Buf(W, H), mid = new Buf(W, H), moss = new Buf(W, H), top = new Buf(W, H);
+    drawRoom(back0, day); drawInside(back0); drawMoss(back0, MOSS_BACK);
+    drawHardscape(mid); drawMossOnWood(mid); drawCables(mid);
+    drawProbe(moss); drawMoss(moss, MOSS_FRONT);
+    SPORES.forEach(([dx, up, h]) => spore(moss, cx + dx, Math.round(groundFront(cx + dx)) - up, h, state.dry));
+    drawFront(top);
+    layers = { back: back0.canvas(), mid: mid.canvas(), moss: moss.canvas(), top: top.canvas(), light: lightMap(day, lamp), day, lamp };
     seedParticles();
   }
 
@@ -388,12 +407,12 @@ const Scene = (() => {
 
   // Φυτά: [σχέδιο, x κέντρο, y βάση, καθρέφτης, επίπεδο]
   const PLANTS = [
-    ['peperomia', 46, 119, false, 0],
+    ['fittoniaTall', 42, 119, false, 0],
     ['fern', -24, 122, false, 0],
     ['selaginella', -72, 130, false, 1],
-    ['selaginella', 71, 136, true, 1],
-    ['hypoestes', -58, 147, false, 1],
-    ['pilea', 32, 146, false, 1],
+    ['selaginella', 71, 134, true, 1],
+    ['fittoniaRed', -57, 143, false, 1],
+    ['fittoniaWhite', 31, 143, false, 1],
   ];
 
   function sway(img, x, y, flip, seed, amount) {
@@ -442,6 +461,7 @@ const Scene = (() => {
       }
     }
     plants(1);
+    ctx.drawImage(layers.moss, 0, 0);   // μπροστά από τα κοτσάνια, ώστε τα φυτά να βγαίνουν μέσα από τα βρύα
 
     // φυσαλίδες CO₂
     motes.forEach(m => {

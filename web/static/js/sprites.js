@@ -317,23 +317,23 @@ const Sprites = (() => {
       '..kkkkkkkkkkkk..',
       '....y..y..y.....',
       '....k..k..k.....'],
-    can: [
+    shield: [
       '................',
-      '......kkkkk.....',
-      '.....k.....k....',
-      '.kk..k.....kk...',
-      'kcbk.kkkkkkkkkk.',
-      '.kbk.kbbbbbbbbk.',
-      '..kbkkbcbbbbbBkk',
-      '..kbbkbcbbbbbBk.',
-      '...kbbbcbbbbbBk.',
-      '....kbbbbbbbbBk.',
-      '.....kbbbbbbbBk.',
-      '.....kbbbbbbBBk.',
-      '.....kBBBBBBBBk.',
-      '.....kkkkkkkkkk.',
-      '.c..............',
-      'c.c.............'],
+      '.kkkkkkkkkkkkkk.',
+      '.kwggggggggggGk.',
+      '.kggggggggggGGk.',
+      '.kgggggggggwwGk.',
+      '.kggggggggwwGGk.',
+      '.kggwwgggwwgGGk.',
+      '.kgggwwgwwggGGk.',
+      '..kgggwwwggGGk..',
+      '..kggggwgggGGk..',
+      '...kggggggGGk...',
+      '...kkggggGGkk...',
+      '....kkggGGkk....',
+      '.....kkGGkk.....',
+      '......kkkk......',
+      '................'],
     lock: [
       '................',
       '.....kkkkkk.....',
@@ -374,6 +374,8 @@ const Sprites = (() => {
     moon:   ['...####..', '..###....', '.###.....', '.###.....', '.###.....', '.####....', '..#####.#', '...#####.', '.........'],
     pad:    ['.........', '.#######.', '###.#####', '#...##.##', '###.###.#', '#########', '##.....##', '#.......#', '.........'],
     full:   ['###...###', '#.......#', '#.......#', '.........', '.........', '.........', '#.......#', '#.......#', '###...###'],
+    code:   ['.........', '..#...#..', '.##...##.', '##..#..##', '#...#...#', '##..#..##', '.##...##.', '..#...#..', '.........'],
+    bug:    ['.#.....#.', '..#.#.#..', '...###...', '##.###.##', '..#####..', '###.#.###', '..#####..', '##.###.##', '#...#...#'],
     table:  ['#########', '#..#....#', '#########', '#..#....#', '#########', '#..#....#', '#########', '#..#....#', '#########'],
     reset:  ['.........', '..####..#', '.##..####', '##....###', '##...####', '##.......', '.##...##.', '..#####..', '.........'],
     ghost:  ['..#####..', '.#######.', '##.##.###', '##.##.###', '#########', '#########', '#########', '#########', '#.##.##.#'],
@@ -430,76 +432,59 @@ const Sprites = (() => {
     }
   }
 
-  // Παλέτες: υγιές φυτό, και πώς ξεθωριάζει όσο διψάει
+  // Παλέτες: υγιές φυτό, και πώς ξεθωριάζει όταν ξεραίνεται το χώμα
   const wilt = (hex, dry) => dry ? mix(hex, '#a8843c', dry * 0.27) : hex;
 
+  /** Φυτώνια: πλατιά φύλλα ανά ζεύγη, με λεπτές φλέβες. stems: βλαστοί [x0, y0, x1, y1] από πίσω προς τα μπροστά. */
+  function fittonia(w, h, seed, stems, colors, dry) {
+    const b = new Buf(w, h), R = rng(seed), [ink, rim, dark, light, vein, stem] = colors.map(c => wilt(c, dry));
+    const one = (x, y, a, l, wid) => leaf(b, x, y, a, l, wid, (u, v, top, edge) => {
+      if (edge < 0.8) return ink;
+      const av = Math.abs(v);
+      if (av < 0.14 && u < 0.9) return vein;
+      if (edge < 1.7) return rim;
+      if ((u * l - av * 2.6 + 9) % 3.6 < 1) return vein;   // πλάγιες φλέβες, γερμένες προς τη μύτη
+      return top < 0.1 ? light : dark;
+    }, 0.9);
+    stems.forEach(([x0, y0, x1, y1]) => {
+      y1 += dry * 3;
+      const d = dry * 0.3;
+      b.curve(x0, y0, x0 + (x1 - x0) * 0.35, y1 + 7, x1, y1, stem, null);
+      one(x1, y1 - 1, -0.35 + d - R() * 0.2, 12, 5);
+      one(x1, y1 - 1, Math.PI + 0.35 - d + R() * 0.2, 12, 5);
+      one(x1, y1 + 1, 0.6 + d + R() * 0.2, 14, 6);
+      one(x1, y1 + 1, Math.PI - 0.6 - d - R() * 0.2, 14, 6);
+      one(x1, y1 + 1, -Math.PI / 2 + (R() - 0.5) * 0.4, 9, 4);
+    });
+    return b;
+  }
+  const RED = ['#2e1a20', '#50552f', '#a32a4c', '#d9466b', '#ffb4c0', '#8a5a4a'];
+  const WHITE = ['#14361f', '#2a6b3a', '#2c743c', '#459a4c', '#eefadc', '#7f9a55'];
+
+  const MOSS = ['#234d1c', '#3b7424', '#66a02d', '#a0cc3f', '#dcf27c'];
+  /** Μαξιλάρι από βρύα πάνω σε άλλο σχέδιο. cx: κέντρο, base(x): πού πατάει, half: μισό πλάτος, h: ύψος. */
+  function mossMound(b, cx, base, half, h, seed, dry = 0) {
+    const R = rng(seed), tones = MOSS.map(c => wilt(c, dry));
+    for (let x = Math.round(cx - half); x <= cx + half; x++) {
+      const u = (x - cx) / half, foot = Math.round(base(x)) + (R() < 0.4 ? 1 : 0);
+      const tall = h * Math.pow(Math.max(0, 1 - u * u), 0.55) + (R() < 0.4 ? 1 : 0);
+      for (let i = 0; i <= tall; i++) {
+        // φως από πάνω αριστερά, σκιά στη βάση, και κόκκοι για βελούδινη υφή
+        const lit = i / (h + 1) * 3.6 - u * 0.7 + (R() - 0.5) * 1.7 + (i >= tall - 1 ? 0.7 : 0);
+        b.set(x, foot - i, tones[Math.max(0, Math.min(4, Math.round(lit)))]);
+      }
+    }
+  }
+  /** Σποριόφυτο: κοτσανάκι με πορτοκαλί κάψα. */
+  function spore(b, x, y, h, dry = 0) {
+    b.line(x, y, x, y - h, wilt('#8a4a2a', dry)); b.set(x, y - h - 1, wilt('#ffab3d', dry)); b.set(x + 1, y - h - 1, wilt('#c9601f', dry));
+  }
+
   const PLANTS = {
-    hypoestes(dry) {
-      const b = new Buf(52, 42), R = rng(7), c = h => wilt(h, dry);
-      const ink = c('#3f2340'), pink = c('#f7a8cf'), mid = c('#dd6fab'), deep = c('#8a3a68'), stem = c('#6b4a4f');
-      const one = (x, y, a, l, w) => leaf(b, x, y, a, l, w, (u, v, top, edge, X, Y) => {
-        if (edge < 0.8) return ink;
-        if (Math.abs(v) < 0.14 && u < 0.85) return deep;
-        if ((X * 5 + Y * 3) % 7 === 0) return deep;
-        return top < 0 ? pink : mid;
-      });
-      const stems = [[24, 41, 8, 16], [27, 41, 24, 5], [28, 41, 43, 14], [25, 41, 15, 27], [29, 41, 38, 28]];
-      stems.forEach(([x0, y0, x1, y1]) => {
-        y1 += dry * 3;
-        b.curve(x0, y0, (x0 + x1) / 2, y1 + 6, x1, y1, stem, null);
-        for (let t = 0.45; t <= 1; t += 0.27) {
-          const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * (t * (1.35 - 0.35 * t)), L = 11 - 2.5 * t;
-          one(x, y, 0.35 + dry * 0.35 + R() * 0.3, L, 4.4);
-          one(x, y, Math.PI - 0.35 - dry * 0.35 - R() * 0.3, L, 4.4);
-        }
-        one(x1, y1 + 3, -Math.PI / 2 + (R() - 0.5) * 0.8, 8, 3.4);
-      });
-      return b;
-    },
-
-    pilea(dry) {
-      const b = new Buf(58, 46), R = rng(21), c = h => wilt(h, dry);
-      const ink = c('#1f4a2a'), green = c('#3f8a45'), dark = c('#2c6a37'), silver = c('#dff0cf'), pale = c('#b4d9a4'), stem = c('#8a5a48');
-      const one = (x, y, a, l, w) => leaf(b, x, y, a, l, w, (u, v, top, edge, X, Y) => {
-        if (edge < 0.75) return ink;
-        const av = Math.abs(v);
-        if (av < 0.13) return dark;
-        // ασημένιες λωρίδες ανάμεσα στα νεύρα
-        const band = (u * l + av * 2.2) % 4;
-        if (av > 0.2 && av < 0.8 && band > 1.1 && u > 0.12 && u < 0.92) return top < 0 ? silver : pale;
-        return top < 0 ? green : dark;
-      });
-      const stems = [[28, 45, 11, 20], [30, 45, 46, 18], [29, 45, 29, 9], [27, 45, 17, 32], [31, 45, 42, 31]];
-      stems.forEach(([x0, y0, x1, y1]) => {
-        y1 += dry * 3;
-        b.curve(x0, y0, x0 + (x1 - x0) * 0.3, y1 + 8, x1, y1, stem, null);
-        one(x1, y1 + 2, 0.75 + dry * 0.3 + R() * 0.2, 13, 4.6);
-        one(x1, y1 + 2, Math.PI - 0.75 - dry * 0.3 - R() * 0.2, 13, 4.6);
-        one(x1, y1, 0.05 + dry * 0.35 - R() * 0.25, 13, 4.6);
-        one(x1, y1, Math.PI - 0.05 - dry * 0.35 + R() * 0.25, 13, 4.6);
-        one(x1, y1 + 1, -Math.PI / 2 + (R() - 0.5) * 0.7, 9, 3.6);
-      });
-      return b;
-    },
-
-    peperomia(dry) {
-      const b = new Buf(56, 54), c = h => wilt(h, dry);
-      const ink = c('#123524'), dark = c('#1e5a36'), mid = c('#2f7d45'), light = c('#57a95b'), shine = c('#c8ecb4'), stem = c('#7fae5a');
-      const one = (x, y, a, l, w, young) => leaf(b, x, y, a, l, w, (u, v, top, edge) => {
-        if (edge < 0.8) return ink;
-        if (Math.abs(v) < 0.1 && u < 0.8) return young ? mid : dark;
-        if (top < -0.3 && top > -0.62 && u > 0.35 && u < 0.7) return shine;
-        if (young) return top < 0.1 ? c('#8fd05a') : light;
-        return top < 0.05 ? (top < -0.7 ? light : mid) : dark;
-      }, 1.05);
-      b.curve(28, 53, 26, 40, 14, 30, stem); b.curve(28, 53, 30, 36, 28, 16, stem); b.curve(28, 53, 32, 42, 42, 28, stem);
-      const d = dry * 0.25;
-      one(20, 40, Math.PI - 0.25 - d, 18, 7.5); one(35, 41, 0.3 + d, 18, 7.5);
-      one(17, 30, Math.PI + 0.25 - d, 17, 7.5); one(38, 28, -0.15 + d, 17, 7.5);
-      one(28, 34, 1.2 + d, 15, 7); one(26, 24, Math.PI + 0.75 - d, 17, 7.2); one(31, 22, -0.7 + d, 18, 7.2);
-      one(28, 20, -1.7, 13, 4.6, true); one(30, 21, -1.15 + d, 10, 3.6, true);
-      return b;
-    },
+    fittoniaRed: dry => fittonia(56, 40, 7, [[27, 39, 28, 10], [27, 39, 13, 17], [29, 39, 43, 16], [28, 39, 28, 25]], RED, dry),
+    // Η δεύτερη κόκκινη: ψηλή και αραιή, βγαίνει πίσω από τον κορμό
+    fittoniaTall: dry => fittonia(46, 54, 12, [[23, 53, 24, 10], [22, 53, 13, 24], [24, 53, 33, 27], [23, 53, 23, 39]], RED, dry),
+    fittoniaWhite: dry => fittonia(58, 46, 21, [[29, 45, 29, 10], [28, 45, 13, 18], [30, 45, 45, 17], [28, 45, 21, 30], [30, 45, 39, 31]], WHITE, dry),
 
     selaginella(dry) {
       const b = new Buf(50, 50), R = rng(5), c = h => wilt(h, dry);
@@ -547,26 +532,15 @@ const Sprites = (() => {
     },
 
     moss(dry) {
-      const b = new Buf(56, 26), R = rng(3), c = h => wilt(h, dry);
-      const tones = ['#2b5a26', '#3f7d2f', '#5fa53c', '#96cf55', '#c9ef86'].map(c);
-      const mound = (x, cx, half, h) => 24 - h * Math.max(0, 1 - ((x - cx) / half) ** 2) ** 0.6;
-      for (let x = 0; x < 56; x++) {
-        const t = Math.min(mound(x, 20, 19, 15), mound(x, 41, 14, 11)) + (R() < 0.35 ? -1 : 0);
-        for (let y = Math.round(t); y < 26; y++) {
-          const depth = (y - t) / 14, r = R();
-          b.set(x, y, tones[Math.max(0, Math.min(4, Math.round(3.4 - depth * 3.4 + (r - 0.5) * 2)))]);
-        }
-      }
-      // σποριόφυτα
-      [[12, 9], [19, 5], [26, 8], [40, 10], [46, 12]].forEach(([x, y]) => {
-        b.line(x, y, x, y + 5, c('#8a5631')); b.set(x, y - 1, c('#e8912c')); b.set(x + 1, y - 1, c('#b3541f'));
-      });
+      const b = new Buf(60, 30), foot = () => 28;
+      mossMound(b, 42, foot, 15, 13, 5, dry); mossMound(b, 20, foot, 18, 19, 3, dry); mossMound(b, 33, foot, 12, 8, 9, dry); mossMound(b, 8, foot, 8, 6, 11, dry);
+      [[13, 13, 5], [18, 11, 6], [24, 12, 5], [40, 17, 5], [46, 18, 4]].forEach(([x, y, h]) => spore(b, x, y, h, dry));
       return b;
     },
   };
 
   const plantCache = new Map();
-  /** Σχέδιο φυτού σε canvas. dry: 0 υγιές, 1 διψάει λίγο, 2 διψάει πολύ. */
+  /** Σχέδιο φυτού σε canvas. dry: 0 υγιές, 1 μαραίνεται λίγο, 2 ξεραίνεται. */
   function plant(name, dry = 0) {
     const key = name + dry;
     if (!plantCache.has(key)) plantCache.set(key, (PLANTS[name] || PLANTS.moss)(dry).canvas());
@@ -598,5 +572,5 @@ const Sprites = (() => {
     document.head.append(link);
   }
 
-  return { Buf, rng, rgb, mix, dither, BAYER, frog, plant, leaf, wilt, installIcons, ICONS, PAL };
+  return { Buf, rng, rgb, mix, dither, BAYER, frog, plant, mossMound, spore, installIcons, ICONS, PAL };
 })();

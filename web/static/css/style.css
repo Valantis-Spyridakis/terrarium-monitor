@@ -38,7 +38,7 @@
 [hidden] { display: none !important; }
 html { overflow-y: scroll; }
 body {
-  font: 500 21px/1.3 Handjet, 'Courier New', monospace; color: var(--text); min-height: 100vh;
+  font: 500 21px/1.3 Handjet, 'Courier New', monospace; color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
   background: conic-gradient(var(--bg2) 25%, var(--bg1) 0 50%, var(--bg2) 0 75%, var(--bg1) 0) 0 0 / 64px 64px;
   word-spacing: 2px;
 }
@@ -90,10 +90,10 @@ canvas { image-rendering: pixelated; display: block; }
 .tools .btn { background: transparent; color: inherit; box-shadow: none; margin: 0; }
 .tools .btn:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
 [data-theme="gb"] .top { color: #c4de4a; }
-.alert { max-width: 1240px; margin: 20px auto 0; padding: 12px 18px; background: var(--bad); color: #fff; font-weight: 700; }
+.alert { width: 100%; max-width: 1240px; margin: 20px auto 0; padding: 12px 18px; background: var(--bad); color: #fff; font-weight: 700; }
 [data-theme="night"] .alert { color: #2a0906; }
 
-main { max-width: 1272px; margin: 0 auto; padding: 20px 16px 48px; }
+main { flex: 1; width: 100%; max-width: 1272px; margin: 0 auto; padding: 20px 16px 48px; }
 .view { display: grid; gap: 16px; }
 .view > .fresh, .view > .info, .controls { color: var(--on-bg); margin: 0 8px; }
 .info { font-size: 20px; max-width: 120ch; min-height: 1.3em; }
@@ -120,6 +120,29 @@ main { max-width: 1272px; margin: 0 auto; padding: 20px 16px 48px; }
 .blocks i { width: 8px; height: 10px; background: color-mix(in srgb, #f7edd0 22%, var(--ink)); }
 .blocks:empty { display: none; }
 .blocks i.on { background: #f7edd0; }
+
+/* Μέρες χωρίς προβλήματα */
+.calm { display: flex; align-items: center; gap: 10px 14px; padding: 12px 18px; color: inherit; text-decoration: none; }
+.calm:hover { background: var(--panel2); }
+.big { font: 24px/1 'Press Start 2P', monospace; }
+.calm-text { font-weight: 700; font-size: 23px; line-height: 1; }
+.days { display: flex; gap: 3px; margin-left: auto; }
+.day { width: 12px; height: 18px; background: var(--good); }
+.day.d-bad { background: none; border: 3px solid var(--bad); }
+.day.d-none { background: var(--well); height: 6px; align-self: center; }
+.calm-best { color: var(--muted); font-weight: 700; white-space: nowrap; }
+#calm-log { display: grid; gap: 14px; }
+.calm-now { font-weight: 700; font-size: 23px; }
+.calm-now small { display: block; color: var(--muted); font-size: 20px; margin-top: 4px; }
+.month { table-layout: fixed; }
+.month th { padding: 0 0 4px; border: 0; text-align: center; font-size: 18px; }
+.month td { border: 3px solid var(--panel); padding: 4px 2px; text-align: center; font-size: 18px; line-height: 1; background: var(--panel2); }
+.month td:empty { background: none; }
+.month .gl { display: block; width: 18px; height: 18px; margin: 3px auto 0; }
+.month .d-ok .gl { color: var(--good); } .month .d-bad .gl { color: var(--bad); } .month .d-none .gl { color: var(--muted); }
+.month .d-bad { box-shadow: inset 0 0 0 3px var(--bad); }
+#calm-log .when { white-space: nowrap; width: 1%; padding-right: 20px; }
+.note { color: var(--muted); font-size: 19px; line-height: 1.2; }
 
 /* Κάρτες */
 .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
@@ -216,7 +239,6 @@ td small { color: var(--muted); font-size: 18px; display: block; }
 .meter i.on { background: var(--accent); }
 .meter i.hot { background: var(--bad); }
 .meter em { font-style: normal; margin-left: 8px; color: var(--muted); font-size: 18px; white-space: nowrap; }
-.lead { font-size: 23px; line-height: 1.25; }
 
 /* Σύστημα */
 .rows { display: grid; gap: 12px; }
@@ -232,12 +254,20 @@ legend { font-weight: 700; margin-bottom: 6px; }
 #limits td:first-child { font-weight: 700; min-width: 150px; }
 #limits input { width: 92px; }
 
+/* Υποσέλιδο */
+.foot { background: var(--ink); color: #f7edd0; box-shadow: 0 calc(var(--u) * -1) 0 0 var(--frame); padding: 18px max(16px, calc((100vw - 1240px) / 2)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 28px; }
+.foot nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.foot .btn { background: transparent; color: inherit; box-shadow: none; margin: 0; }
+.foot .btn:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
+[data-theme="gb"] .foot { color: #c4de4a; }
+
 /* Πλήρης οθόνη: μόνο η σκηνή και οι τιμές */
 #kiosk-off { display: none; pointer-events: auto; }
 .kiosk #kiosk-off { display: inline-flex; }
-.kiosk .top, .kiosk .fresh, .kiosk .dialog-actions, .kiosk .view:not(#v-arxiki) { display: none !important; }
-.kiosk main { max-width: none; padding: 0; height: 100vh; }
-.kiosk .view { height: 100%; grid-template-rows: 1fr auto; gap: 0; }
+.kiosk .top, .kiosk .foot, .kiosk .fresh, .kiosk .dialog-actions, .kiosk .view:not(#v-arxiki) { display: none !important; }
+.kiosk main { flex: none; max-width: none; padding: 0; height: 100vh; }
+.kiosk .view { height: 100%; grid-template-rows: 1fr auto auto; gap: 0; }
+.kiosk .calm { margin: 0; box-shadow: none; padding: 8px 18px; border-top: var(--u) solid var(--frame); }
 .kiosk .stage { margin: 0; display: grid; grid-template-rows: 1fr auto; min-height: 0; box-shadow: none; }
 .kiosk .scene { display: grid; place-content: center; min-height: 0; }
 .kiosk .dialog { min-height: 0; padding: 10px 18px; }
@@ -274,6 +304,13 @@ legend { font-weight: 700; margin-bottom: 6px; }
   .cards { grid-template-columns: 1fr 1fr; gap: 6px; }
   .card, .card:nth-child(n+4) { grid-column: auto; padding: 10px; }
   .card:last-child { grid-column: 1 / -1; }
+  .calm { flex-wrap: wrap; padding: 10px 12px; }
+  .calm-text { font-size: 21px; }
+  .days { order: 9; width: 100%; margin: 0; gap: 2px; }
+  .day { flex: 1; }
+  .calm-best { display: none; }
+  .foot { padding: 14px 12px; }
+  .foot .btn { padding: 8px 10px; }
   .charts, .cols { grid-template-columns: 1fr; }
   .chart { padding: 10px; }
   .chart-stats { margin-left: 0; order: 9; width: 100%; justify-content: space-between; }

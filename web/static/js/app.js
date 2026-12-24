@@ -44,6 +44,7 @@
   ];
   METRICS.forEach(m => { m.icon = m.icon || m.k; m.limit = m.limit || m.k; });
   const metric = k => METRICS.find(m => m.k === k);
+  const SENSOR_NAMES = { scd30: 'αέρα (SCD30)', tsl: 'φωτός (TSL2591)', soil: 'εδάφους' };
 
   const num = (v, dec = 0) => v == null ? '—' : Number(v).toLocaleString('el-GR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
   const pad = n => String(n).padStart(2, '0');
@@ -183,10 +184,11 @@
     { id: 'tsl', x: -47, y: 68, w: 15, h: 12, label: 'Αισθητήρας φωτός' },
     { id: 'scd30', x: 3, y: 83, w: 24, h: 18, label: 'Αισθητήρας αέρα' },
     { id: 'frog', x: -31, y: 98, w: 20, h: 17, label: 'Βάτραχος' },
-    plantSpot('selaginella', -96, 82, 42, 24), plantSpot('peperomia', 29, 66, 40, 34), plantSpot('fern', -54, 82, 22, 26),
-    plantSpot('hypoestes', -83, 107, 50, 38), plantSpot('pilea', 6, 104, 50, 42),
-    { id: 'probe', x: 52, y: 106, w: 9, h: 26, label: 'Αισθητήρας εδάφους' },
-    { id: 'soil', x: -96, y: 146, w: 192, h: 24, label: 'Χώμα και χαλίκι' },
+    plantSpot('selaginella', -96, 82, 42, 24), plantSpot('selaginella', 64, 86, 32, 26), plantSpot('fern', -54, 78, 22, 26),
+    plantSpot('fittonia', 28, 66, 34, 34), plantSpot('fittonia', -83, 106, 53, 24), plantSpot('nerve', 4, 101, 52, 30),
+    plantSpot('moss', -96, 130, 62, 16), plantSpot('moss', 6, 131, 51, 15),
+    { id: 'probe', x: 57, y: 110, w: 9, h: 26, label: 'Αισθητήρας εδάφους' },
+    { id: 'soil', x: -96, y: 147, w: 192, h: 23, label: 'Χώμα και χαλίκι' },
   ];
   function layoutSpots({ cx, unit }) {
     $('spots').replaceChildren(...SPOTS.map(s => {
@@ -200,20 +202,19 @@
 
   const link = (m, text = 'Δες το γράφημα') => ({ href: '#grafimata/' + m, text });
   const ADVICE = {
-    'co2+': v => ['Πολύ CO2', `Το CO2 είναι στα ${v} ppm. Άνοιξε λίγο το καπάκι να ανανεωθεί ο αέρας.`],
-    'temperature+': v => ['Κάνει ζέστη', `Έχουμε ${v} °C εδώ μέσα. Απομάκρυνε το τεράριουμ από τον ήλιο ή άνοιξε το καπάκι.`],
+    'co2+': v => ['Πολύ CO2', `Το CO2 είναι στα ${v} ppm. Είμαστε σφραγισμένοι, οπότε τη νύχτα μαζεύεται και με το φως πέφτει. Αν μένει ψηλά και τη μέρα, έλεγξε τη λάμπα.`],
+    'temperature+': v => ['Κάνει ζέστη', `Έχουμε ${v} °C εδώ μέσα. Το κλειστό τζάμι κρατάει τη ζέστη, γι’ αυτό απομάκρυνέ μας από τον ήλιο ή το καλοριφέρ.`],
     'temperature-': v => ['Κάνει κρύο', `Έχουμε μόνο ${v} °C. Τα τροπικά φυτά θέλουν περισσότερη ζέστη.`],
-    'humidity+': v => ['Πολλή υγρασία', `Η υγρασία του αέρα είναι ${v}%. Λίγος αερισμός θα στεγνώσει τα τζάμια.`],
-    'humidity-': v => ['Ξηρός αέρας', `Η υγρασία του αέρα είναι ${v}%. Ένα ψέκασμα θα βοηθήσει, όχι όμως πάνω στους αισθητήρες.`],
+    'humidity+': v => ['Πολλή υγρασία', `Η υγρασία του αέρα είναι ${v}%. Σε σφραγισμένο τεράριουμ είναι συνηθισμένο: το νερό εξατμίζεται και ξαναπέφτει.`],
+    'humidity-': v => ['Ξηρός αέρας', `Η υγρασία του αέρα είναι ${v}%. Σε σφραγισμένο τεράριουμ δεν πέφτει εύκολα, οπότε έλεγξε αν κλείνει καλά το καπάκι.`],
     'lux+': (v, r) => ['Πολύ φως', `Η λάμπα έμεινε αναμμένη ${num(r.judged, 1)} ώρες το τελευταίο 24ωρο. Τα φυτά θέλουν και νύχτα.`],
     'lux-': (v, r) => ['Λίγο φως', `Είχαμε μόνο ${num(r.judged, 1)} ώρες φως το τελευταίο 24ωρο. Χρειάζεται περισσότερο.`],
-    'percentage+': v => ['Πολύ νερό', `Το χώμα είναι στο ${v}%. Μην ποτίσεις μέχρι να στεγνώσει λίγο.`],
-    'percentage-': (v, r) => r.level === 'bad' ? ['Διψάμε', `Το χώμα είναι στο ${v}%. Ώρα για πότισμα!`]
-      : ['Στεγνώνουμε', `Το χώμα έπεσε στο ${v}%, κάτω από το ιδανικό. Όπου να ’ναι θα θέλει νερό.`],
+    'percentage+': v => ['Πολύ νερό στο χώμα', `Το χώμα είναι στο ${v}%. Ίσως μαζεύτηκε νερό γύρω από τον αισθητήρα.`],
+    'percentage-': v => ['Το χώμα στεγνώνει', `Το χώμα είναι στο ${v}%. Το νερό εδώ ανακυκλώνεται, άρα κάπου χάνεται: έλεγξε αν κλείνει καλά το καπάκι και αν ο αισθητήρας είναι μέσα στο χώμα.`],
   };
   const FACTS = [
     ['Το ήξερες;', 'Όταν ανάβει το φως, τα φυτά φωτοσυνθέτουν και το CO2 πέφτει. Στο σκοτάδι ανεβαίνει ξανά, γιατί μόνο αναπνέουν.', link('co2')],
-    ['Το ήξερες;', 'Το νερό εδώ μέσα κάνει κύκλο: εξατμίζεται από το χώμα και τα φύλλα, γίνεται σταγόνες στο τζάμι και ξαναπέφτει.', link('humidity')],
+    ['Το ήξερες;', 'Είμαστε σφραγισμένοι και δεν θέλουμε πότισμα. Το νερό εξατμίζεται από το χώμα και τα φύλλα, γίνεται σταγόνες στο τζάμι και ξαναπέφτει.', link('humidity')],
     ['Το ήξερες;', 'Το χαλίκι στον πάτο κρατάει το περισσευούμενο νερό μακριά από τις ρίζες, για να μη σαπίσουν.', null],
     ['Το ήξερες;', 'Όσο ζεσταίνεται ο αέρας, χωράει περισσότερο νερό. Γι’ αυτό η σχετική υγρασία συχνά πέφτει όταν ανεβαίνει η θερμοκρασία.', link('temperature')],
     ['Πάτα στη σκηνή', 'Πάτησε πάνω στη λάμπα, στους αισθητήρες ή στα φυτά, και θα σου πω τι είναι το καθένα.', null],
@@ -221,10 +222,10 @@
 
   function messages() {
     if (!store.latest) return [['Μισό λεπτό', 'Ρωτάω το Raspberry Pi για τις μετρήσεις…', null]];
-    const list = [], names = { scd30: 'του αέρα (SCD30)', tsl: 'του φωτός (TSL2591)', soil: 'του εδάφους' };
+    const list = [];
     const empty = Object.values(store.latest.latest).every(r => !r.timestamp);
     if (empty) return [['Άδεια βάση', 'Δεν υπάρχει ακόμη καμία μέτρηση. Μόλις διαβαστούν οι αισθητήρες, θα εμφανιστούν όλα εδώ.', { href: '#systima', text: 'Κατάσταση' }]];
-    for (const [src, name] of Object.entries(names)) {
+    for (const [src, name] of Object.entries(SENSOR_NAMES)) {
       if (!isStale(src)) continue;
       const t = stampOf(src);
       list.push(['Χάθηκε ένας αισθητήρας', t ? `Ο αισθητήρας ${name} δεν έχει στείλει τίποτα εδώ και ${span(now() - t)}. Έλεγξε τα καλώδιά του.` : `Ο αισθητήρας ${name} δεν έχει στείλει ποτέ μέτρηση.`, { href: '#systima', text: 'Κατάσταση' }]);
@@ -235,9 +236,9 @@
       if (say) list.push([...say(num(r.value, m.dec), r), link(m.k)]);
     }));
     if (!list.length) list.push(['Όλα καλά', `Όλα είναι στα όριά τους. Έχουμε ${num(reading(metric('temperature')).value, 1)} °C και το χώμα είναι στο ${num(reading(metric('percentage')).value)}%.`, null]);
-    const f = store.summary && store.summary.forecast;
-    if (f && f.days_left != null && f.days_left > 0 && f.days_left < 60) {
-      list.push(['Πρόβλεψη', `Αν το χώμα συνεχίσει να στεγνώνει έτσι, θα φτάσει στο ${num(f.limit)}% σε περίπου ${count(Math.max(1, Math.round(f.days_left)), 'ημέρα', 'ημέρες')}.`, link('percentage')]);
+    const calm = store.summary && store.summary.calm;
+    if (calm && calm.current > 0 && rs.every(({ r }) => r.level !== 'bad' && !r.stale)) {
+      list.push(['Μέρες χωρίς προβλήματα', `Είμαστε στις ${count(calm.current, 'μέρα', 'μέρες')} χωρίς προβλήματα${calm.current >= calm.best ? ', και είναι το ρεκόρ μας!' : `. Το ρεκόρ μας είναι ${count(calm.best, 'μέρα', 'μέρες')}.`}`, { href: '#rekor', text: 'Δες το ημερολόγιο' }]);
     }
     return list.concat(FACTS);
   }
@@ -342,7 +343,6 @@
         c.chart.setData({
           points: pts, ghost: before ? points(before, m).map(p => ({ t: p.t + len, v: p.v })) : [],
           from, to, gap: gapOf(data), limits: limitLines(m),
-          events: m.k === 'percentage' && store.summary ? store.summary.waterings.map(w => ({ t: parse(w.timestamp) })) : [],
         });
         c.chart.canvas.setAttribute('aria-label', pts.length
           ? `${m.plain}: ελάχιστο ${num(s.min, m.dec)}, μέσος ${num(s.avg, m.dec)}, μέγιστο ${num(s.max, m.dec)} ${m.unit}` : `${m.plain}: καμία μέτρηση`);
@@ -435,7 +435,7 @@
       return h('article', { class: 'plant panel' + (focus === p.id ? ' found' : ''), id: 'plant-' + p.id },
         h('div', { class: 'plant-pic' }, pic),
         h('div', { class: 'plant-body' },
-          h('div', {}, h('h2', {}, p.name), h('p', { class: 'latin', lang: 'la' }, p.latin)),
+          h('div', {}, h('h2', {}, p.name, p.count > 1 ? ` ×${p.count}` : ''), h('p', { class: 'latin', lang: 'la' }, p.latin)),
           h('div', { class: `status s-${worst}` }, glyph(MARK[worst]), h('span', {}, mood)),
           h('p', {}, p.about),
           h('ul', { class: 'needs' }, results.map(r => h('li', {}, icon(r.ic), h('span', {}, r.label), h('b', {}, r.text),
@@ -450,15 +450,53 @@
     k1: ['coin', 'Χιλιάρικο', () => '1.000 μετρήσεις'],
     k10: ['star', 'Επιστημονικό αστέρι', () => '10.000 μετρήσεις'],
     month: ['calendar', 'Ένας μήνας ζωής', () => '30 ημέρες με μετρήσεις'],
-    soil: ['hum', 'Ποτέ δεν δίψασε', () => `7 ημέρες στη σειρά με χώμα από ${num(CONFIG.limits.soil.ok[0])}% και πάνω`],
+    soil: ['hum', 'Κλειστός κύκλος', () => `7 ημέρες στη σειρά με χώμα από ${num(CONFIG.limits.soil.ok[0])}% και πάνω, χωρίς πότισμα`],
     temp: ['temp', 'Σταθερό κλίμα', () => '7 ημέρες στη σειρά με ιδανική θερμοκρασία'],
     humid: ['rain', 'Τροπικό δάσος', () => '7 ημέρες στη σειρά με υγρασία αέρα 70% και πάνω'],
     light: ['lux', 'Σωστό ωράριο', () => '7 ημέρες στη σειρά με ιδανικές ώρες φωτός'],
     uptime: ['chip', 'Ακούραστο Pi', () => 'Το 95% των μετρήσεων της εβδομάδας'],
-    water: ['can', 'Καλός κηπουρός', () => '5 ποτίσματα σε 90 ημέρες'],
+    calm: ['shield', 'Ήρεμος μήνας', () => '30 μέρες στη σειρά χωρίς προβλήματα'],
   };
   function meter(part, n, label, hot) {
     return h('div', { class: 'meter' }, Array.from({ length: n }, (_, i) => h('i', { class: i < Math.round(part * n) || (i === 0 && part > 0) ? 'on' + (hot ? ' hot' : '') : '' })), label && h('em', {}, label));
+  }
+
+  // ---------- Μέρες χωρίς προβλήματα ----------
+
+  const DAY_STATE = { ok: 'χωρίς προβλήματα', bad: 'με πρόβλημα', none: 'χωρίς μετρήσεις' };
+  function problemText(p) {
+    if (p.silent) return `Σιωπούσε ο αισθητήρας ${SENSOR_NAMES[p.silent]}`;
+    if (p.metric === 'lux') return `Φως: ${num(p.value, 1)} ώρες`;
+    const m = metric(p.metric);
+    return `${m.plain}: ${p.dir > 0 ? 'έφτασε' : 'έπεσε στα'} ${num(p.value, m.dec)} ${m.unit}`;
+  }
+  const calmWords = n => n === 1 ? 'μέρα χωρίς προβλήματα' : 'μέρες χωρίς προβλήματα';
+
+  function renderCalm(c) {
+    const box = (d, cls) => h('i', { class: `day d-${d[1]}${cls || ''}`, title: `${date(parse(d[0]))}: ${DAY_STATE[d[1]]}` });
+    $('calm').hidden = !c.days.length;
+    $('calm').replaceChildren(icon('shield'), h('b', { class: 'big' }, num(c.current)), h('span', { class: 'calm-text' }, calmWords(c.current)),
+      h('span', { class: 'days', 'aria-hidden': 'true' }, c.days.slice(-30).map(d => box(d))),
+      h('span', { class: 'calm-best' }, `Ρεκόρ: ${num(c.best)}`));
+
+    if (!c.days.length) { $('calm-log').replaceChildren(h('p', {}, 'Το μέτρημα ξεκινάει με την πρώτη μέτρηση.')); return; }
+    // ημερολόγιο: μία γραμμή ανά εβδομάδα, από Δευτέρα
+    const lead = (new Date(parse(c.days[0][0])).getDay() + 6) % 7;
+    const cells = [...Array(lead).fill(null), ...c.days];
+    const weeks = Array.from({ length: Math.ceil(cells.length / 7) }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+    const mark = { ok: 'ok', bad: 'bad', none: 'minus' };
+    $('calm-log').replaceChildren(
+      h('p', { class: 'calm-now' }, h('b', { class: 'big' }, num(c.current)), c.current === 1 ? ' μέρα ως τώρα' : ' μέρες στη σειρά', h('small', {}, `Ρεκόρ: ${count(c.best, 'μέρα', 'μέρες')}`)),
+      h('table', { class: 'month' },
+        h('thead', {}, h('tr', {}, [1, 2, 3, 4, 5, 6, 0].map(d => h('th', { scope: 'col' }, DAYS[d])))),
+        h('tbody', {}, weeks.map(w => h('tr', {}, Array.from({ length: 7 }, (_, i) => w[i]
+          ? h('td', { class: `d-${w[i][1]}`, title: `${date(parse(w[i][0]))}: ${DAY_STATE[w[i][1]]}` }, num(new Date(parse(w[i][0])).getDate()), glyph(mark[w[i][1]]), h('span', { class: 'sr' }, DAY_STATE[w[i][1]]))
+          : h('td', {})))))),
+      c.problems.length
+        ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Πότε'), h('th', {}, 'Τι έγινε'))),
+          h('tbody', {}, c.problems.map(p => h('tr', {}, h('td', { class: 'when' }, date(parse(p.day), true)), h('td', {}, p.what.map(x => h('div', {}, problemText(x))))))))
+        : h('p', {}, 'Κανένα πρόβλημα μέχρι τώρα.'),
+      h('p', { class: 'note' }, 'Πρόβλημα σημαίνει τουλάχιστον δύο μετρήσεις της ημέρας έξω από τα ανεκτά όρια, πολύ λίγες ή πάρα πολλές ώρες φως, ή ένας αισθητήρας που σώπασε. Μια μέρα χωρίς καμία μέτρηση σταματάει το σερί.'));
   }
 
   function renderSummary() {
@@ -472,15 +510,7 @@
           h('tbody', {}, METRICS.map(m => h('tr', {}, h('td', {}, m.name()), cell(m, s.records[m.k].min), cell(m, s.records[m.k].max))))));
     }
 
-    const f = s.forecast, w = s.waterings;
-    let lead = 'Χρειάζονται μετρήσεις μιας ημέρας για να γίνει πρόβλεψη.';
-    if (f && f.days_left == null) lead = 'Το χώμα κρατάει την υγρασία του. Δεν φαίνεται να θέλει πότισμα σύντομα.';
-    else if (f && f.days_left === 0) lead = `Το χώμα έφτασε στο ${num(f.limit)}%. Ώρα για πότισμα!`;
-    else if (f) lead = `Το χώμα χάνει περίπου ${num(-f.slope, 1)} μονάδες την ημέρα. Θα φτάσει στο ${num(f.limit)}% σε ${f.days_left > 60 ? 'πάνω από δύο μήνες' : 'περίπου ' + count(Math.max(1, Math.round(f.days_left)), 'ημέρα', 'ημέρες')}.`;
-    $('waterings').replaceChildren(h('p', { class: 'lead' }, lead), w.length
-      ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Πότε'), h('th', {}, 'Από'), h('th', {}, 'Έως'))),
-        h('tbody', {}, w.map(e => h('tr', {}, h('td', {}, when(parse(e.timestamp))), h('td', {}, `${num(e.from)}%`), h('td', {}, `${num(e.to)}%`)))))
-      : h('p', {}, 'Κανένα πότισμα τις τελευταίες 90 ημέρες. Εντοπίζονται μόνα τους, όταν η υγρασία του εδάφους ανέβει απότομα.'));
+    renderCalm(s.calm);
 
     const list = Object.entries(BADGES).map(([id, [ic, name, text]]) => ({ ic, name, text: text(), at: s.badges[id][0], goal: s.badges[id][1] }));
     $('badge-count').textContent = `${list.filter(b => b.at >= b.goal).length}/${list.length}`;
@@ -607,7 +637,6 @@
   async function loadPage() {
     if (!store.latest) return;
     if (page === 'grafimata') {
-      if (!store.summary) await fresh('summary', loadSummary);
       if (!view.shownFrom || (!view.from && fresh('charts', () => true))) { done.charts = version(store.latest); loadCharts(); }
       fresh('heat', loadHeat);
     }

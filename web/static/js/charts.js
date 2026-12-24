@@ -96,7 +96,7 @@ const Charts = (() => {
   class Chart {
     /** opts: color (μεταβλητή CSS), dec, unit, bounds [min,max], onHover(t), onZoom(from,to), onKey(ενέργεια), format(τιμή, δεκαδικά), formatTime(t) */
     constructor(box, opts) {
-      this.box = box; this.o = opts; this.points = []; this.ghost = []; this.events = []; this.limits = [];
+      this.box = box; this.o = opts; this.points = []; this.ghost = []; this.limits = [];
       this.canvas = document.createElement('canvas');
       this.canvas.tabIndex = 0;
       this.canvas.setAttribute('role', 'img');
@@ -184,15 +184,6 @@ const Charts = (() => {
 
       g.drawImage(plot({ cols, rows, points: this.points, ghost: this.ghost, x, y,
         color: css(this.o.color), muted: text, gap: this.gap }), left, top, cols * C, rows * C);
-
-      // συμβάντα (ποτίσματα): σταγόνα πάνω στο γράφημα
-      this.events.forEach(ev => {
-        if (ev.t < this.from || ev.t > this.to) return;
-        const X = left + Math.round(x(ev.t)) * C;
-        g.fillStyle = css('--hum');
-        for (let j = 7; j < rows; j += 2) g.fillRect(X, top + j * C, C, C);
-        ['..#..', '.###.', '#####', '#####', '.###.'].forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') g.fillRect(X + (i - 2) * C, top + (j + 1) * C, C, C); }));
-      });
 
       // τελευταίο σημείο
       const last = this.points[this.points.length - 1];

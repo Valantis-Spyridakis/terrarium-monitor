@@ -6,6 +6,8 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 και τα δείχνει σε ιστοσελίδα pixel art: ένα ζωντανό τεράριουμ που αλλάζει μαζί
 με τις μετρήσεις.
 
+Το τεράριουμ είναι σφραγισμένο: δεν θέλει πότισμα, γιατί το νερό ανακυκλώνεται.
+
 ![Η αρχική σελίδα του site](docs/images/site-home.png)
 
 ![Το τεράριουμ με τους αισθητήρες](docs/images/terrarium.jpg)
@@ -32,11 +34,16 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 *(Οι εικόνες έχουν δοκιμαστικά δεδομένα.)*
 
 - Η σκηνή δείχνει τις πραγματικές τιμές: λάμπα, βρεγμένο χώμα, σταγόνες στο τζάμι.
-- Φυτολόγιο, ρεκόρ, παράσημα και πρόβλεψη για το επόμενο πότισμα.
+- Μέρες χωρίς προβλήματα, με ημερολόγιο και τι έγινε κάθε φορά.
+- Φυτολόγιο, ρεκόρ και παράσημα.
 - Τα γραφικά ζωγραφίζονται στον browser, οπότε το Pi (1 GB RAM) δεν κουράζεται.
 - Δουλεύει και χωρίς internet, αφού όλα βρίσκονται στο Pi.
 
 Τα όρια και τα φυτά αλλάζουν στο [`web/config.py`](web/config.py).
+
+Υπεύθυνος του site και προγραμματιστής: **Χρυσοβαλάντης Σπυριδάκης** ·
+[Μετρήσεις στο ThingSpeak](https://thingspeak.mathworks.com/channels/3625538) ·
+[Αναφορά προβλήματος](https://github.com/Valantis-Spyridakis/terrarium-monitor/issues/new)
 
 ## Φάκελοι
 

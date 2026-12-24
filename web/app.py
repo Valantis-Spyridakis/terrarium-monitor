@@ -1,7 +1,7 @@
 from flask import Flask, render_template, request, Response, abort, jsonify, url_for
 from collections import OrderedDict
 from contextlib import closing
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from statistics import median
 import csv
@@ -259,25 +259,38 @@ def hourly():
     return cached_json(("hourly", days), 600, build)
 
 
-# ---------- Σύνοψη: ρεκόρ, παράσημα, ποτίσματα ----------
+# ---------- Σύνοψη: ρεκόρ, παράσημα, μέρες χωρίς προβλήματα ----------
+
+def count_outside(*cols):
+    """Στήλες SQL που μετρούν πόσες μετρήσεις της ημέρας ήταν κάτω ή πάνω από τα ανεκτά όρια."""
+    sql, params = [], []
+    for col, key in cols:
+        low, high = config.LIMITS[key]["ok"]
+        sql.append(f"SUM({col} < ?) AS {col}_low, SUM({col} > ?) AS {col}_high")
+        params += [-math.inf if low is None else low, math.inf if high is None else high]
+    return ", ".join(sql), params
+
 
 def daily_rows():
     """Μία γραμμή ανά ημέρα και αισθητήρα. Ένα πέρασμα ανά πίνακα."""
+    outside, params = count_outside(("co2", "co2"), ("temperature", "temperature"), ("humidity", "humidity"))
     scd = query(
-        """SELECT substr(timestamp, 1, 10) AS day, COUNT(*) AS n,
-                  MIN(CASE WHEN co2 > 0 THEN co2 END) AS co2_min, MAX(co2) AS co2_max,
-                  MIN(temperature) AS temperature_min, MAX(temperature) AS temperature_max,
-                  MIN(humidity) AS humidity_min, MAX(humidity) AS humidity_max, AVG(humidity) AS humidity_avg
-           FROM scd30_readings GROUP BY 1 ORDER BY 1""")
+        f"""SELECT substr(timestamp, 1, 10) AS day, COUNT(*) AS n,
+                   MIN(CASE WHEN co2 > 0 THEN co2 END) AS co2_min, MAX(co2) AS co2_max,
+                   MIN(temperature) AS temperature_min, MAX(temperature) AS temperature_max,
+                   MIN(humidity) AS humidity_min, MAX(humidity) AS humidity_max, AVG(humidity) AS humidity_avg,
+                   {outside}
+            FROM scd30_readings GROUP BY 1 ORDER BY 1""", params)
     tsl = query(
-        """SELECT substr(timestamp, 1, 10) AS day, COUNT(*) AS n,
+        """SELECT substr(timestamp, 1, 10) AS day, COUNT(*) AS n, MIN(timestamp) AS first, MAX(timestamp) AS last,
                   MIN(lux) AS lux_min, MAX(lux) AS lux_max, AVG(lux >= ?) * 24 AS light_hours
            FROM tsl2591_readings GROUP BY 1 ORDER BY 1""", (config.LIGHT_ON_LUX,))
     # raw >= 1000: ο αισθητήρας εδάφους είναι αποσυνδεδεμένος, όχι στεγνός
+    outside, params = count_outside(("percentage", "soil"))
     soil = query(
-        """SELECT substr(timestamp, 1, 10) AS day, COUNT(*) AS n,
-                  MIN(percentage) AS percentage_min, MAX(percentage) AS percentage_max
-           FROM soil_moisture_readings WHERE raw < 1000 GROUP BY 1 ORDER BY 1""")
+        f"""SELECT substr(timestamp, 1, 10) AS day, COUNT(*) AS n,
+                   MIN(percentage) AS percentage_min, MAX(percentage) AS percentage_max, {outside}
+            FROM soil_moisture_readings WHERE raw < 1000 GROUP BY 1 ORDER BY 1""", params)
     return {"scd30": scd, "tsl": tsl, "soil": soil}
 
 
@@ -316,56 +329,66 @@ def inside(low, high, limits):
     return (lo is None or low >= lo) and (hi is None or high <= hi)
 
 
-def find_waterings():
-    """Ποτίσματα των τελευταίων 90 ημερών: απότομη άνοδος της υγρασίας εδάφους (8 μονάδες και πάνω)."""
-    rows = query(
-        """SELECT timestamp, prev, percentage FROM (
-               SELECT timestamp, percentage, LAG(percentage) OVER (ORDER BY timestamp) AS prev
-               FROM soil_moisture_readings WHERE timestamp >= ? AND raw < 1000)
-           WHERE percentage - prev >= 8 ORDER BY timestamp""",
-        ((datetime.now() - timedelta(days=90)).strftime(FMT),),
-    )
-    events = []
-    for r in rows:
-        when = datetime.strptime(r["timestamp"], FMT)
-        if events and when - events[-1]["when"] < timedelta(hours=6):
-            events[-1].update(when=when, to=r["percentage"])    # συνέχεια του ίδιου ποτίσματος
-        else:
-            events.append({"timestamp": r["timestamp"], "when": when, "from": r["prev"], "to": r["percentage"]})
-    return events
+def day_problems(rows, today):
+    """Τα προβλήματα μιας ημέρας. rows: η ημερήσια γραμμή κάθε αισθητήρα (ή None).
+
+    Μία μεμονωμένη μέτρηση έξω από τα όρια δεν μετράει, γιατί μπορεί να είναι σφάλμα του αισθητήρα.
+    """
+    found = []
+    most = max(r["n"] for r in rows.values() if r)
+    for key, r in rows.items():
+        # Όλοι οι αισθητήρες διαβάζονται μαζί: όποιος έδωσε λιγότερες από τις μισές μετρήσεις, σιωπούσε
+        if most >= 4 and (r["n"] if r else 0) < most / 2:
+            found.append({"silent": key})
+    for key, col in (("scd30", "co2"), ("scd30", "temperature"), ("scd30", "humidity"), ("soil", "percentage")):
+        r = rows.get(key)
+        for side, extreme, direction in (("low", "min", -1), ("high", "max", 1)):
+            if r and (r[f"{col}_{side}"] or 0) >= 2:
+                found.append({"metric": col, "dir": direction, "value": r[f"{col}_{extreme}"]})
+    # Οι ώρες φωτός κρίνονται μόνο σε ημέρες που τελείωσαν και έχουν μετρήσεις για όλο το 24ωρο
+    r = rows.get("tsl")
+    if r and not today and r["light_hours"] is not None:
+        covered = datetime.strptime(r["last"], FMT) - datetime.strptime(r["first"], FMT)
+        low, high = config.LIMITS["light"]["ok"]
+        if covered >= timedelta(hours=20) and not inside(r["light_hours"], r["light_hours"], (low, high)):
+            found.append({"metric": "lux", "value": round(r["light_hours"], 1),
+                          "dir": -1 if low is not None and r["light_hours"] < low else 1})
+    return found
 
 
-def soil_forecast(events):
-    """Σε πόσες ημέρες θα φτάσει το έδαφος στο κάτω όριο, με ευθεία από το τελευταίο πότισμα και μετά."""
-    since = datetime.now() - timedelta(days=14)
-    if events:
-        since = max(since, events[-1]["when"] + timedelta(hours=3))
-    rows = query(
-        """SELECT timestamp, percentage FROM soil_moisture_readings
-           WHERE timestamp >= ? AND raw < 1000 AND percentage IS NOT NULL ORDER BY timestamp""",
-        (since.strftime(FMT),),
-    )
-    if len(rows) < 12:
-        return None
-    times = [datetime.strptime(r["timestamp"], FMT) for r in rows]
-    if times[-1] - times[0] < timedelta(hours=24) or datetime.now() - times[-1] > timedelta(hours=6):
-        return None
-    x = [(t - times[0]).total_seconds() / 86400 for t in times]
-    y = [r["percentage"] for r in rows]
-    mx, my = sum(x) / len(x), sum(y) / len(y)
-    slope = sum((a - mx) * (b - my) for a, b in zip(x, y)) / sum((a - mx) ** 2 for a in x)
-    out = {"slope": round(slope, 2), "days_left": None, "limit": config.LIMITS["soil"]["ok"][0]}
-    if slope <= -0.3 and out["limit"] is not None:   # πιο αργό στέγνωμα χάνεται μέσα στον θόρυβο
-        now_value = my + slope * (x[-1] - mx)
-        out["days_left"] = round(max(0, (now_value - out["limit"]) / -slope), 1)
-    return out
+def calm_days(days):
+    """Μέρες χωρίς προβλήματα: πόσες στη σειρά τώρα, το καλύτερο σερί και τι έγινε κάθε ημέρα."""
+    by_day = {key: {r["day"]: r for r in rows} for key, rows in days.items() if rows}
+    log = []   # (ημέρα, None = καμία μέτρηση ή λίστα με τα προβλήματά της)
+    if by_day:
+        today = date.today()
+        first = {key: min(rows) for key, rows in by_day.items()}
+        day = date.fromisoformat(min(first.values()))
+        while day <= today:
+            iso = day.isoformat()
+            # Ένας αισθητήρας μετράει από την ημέρα που μπήκε, όχι από πριν
+            rows = {key: rows.get(iso) for key, rows in by_day.items() if first[key] <= iso}
+            log.append((iso, day_problems(rows, day == today) if any(rows.values()) else None))
+            day += timedelta(days=1)
+
+    ended = log[:-1] if log and log[-1][1] is None else log   # λίγο μετά τα μεσάνυχτα δεν υπάρχει ακόμη μέτρηση
+    best = run = 0
+    for _, problems in ended:
+        run = run + 1 if problems == [] else 0   # χωρίς μετρήσεις δεν ξέρουμε, οπότε το σερί σταματάει
+        best = max(best, run)
+    return {
+        "current": run,
+        "best": best,
+        "days": [[iso, "none" if p is None else "bad" if p else "ok"] for iso, p in log[-35:]],
+        "problems": [{"day": iso, "what": p} for iso, p in reversed(log) if p][:10],
+    }
 
 
 @app.route("/api/summary")
 def summary():
     def build():
         days = daily_rows()
-        events = find_waterings()
+        calm = calm_days(days)
         records = {
             col: {side: record(days[key], table, col, side) for side in ("min", "max")}
             for key, (table, cols) in SENSORS.items() for col in cols
@@ -394,15 +417,14 @@ def summary():
             "light":  [best_streak(days["tsl"], lambda r: inside(
                                    r["light_hours"], r["light_hours"], limits["light"]["good"])), 7],
             "uptime": [uptime, 95],
-            "water":  [len(events), 5],
+            "calm":   [calm["best"], 30],
         }
         return {
             "total": total,
             "since": min(firsts) if firsts else None,
             "records": records,
             "badges": badges,
-            "waterings": [{k: ev[k] for k in ("timestamp", "from", "to")} for ev in reversed(events[-12:])],
-            "forecast": soil_forecast(events),
+            "calm": calm,
         }
 
     return cached_json(("summary",), 900, build)
