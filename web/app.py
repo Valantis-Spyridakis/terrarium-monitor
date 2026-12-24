@@ -512,4 +512,6 @@ if __name__ == "__main__":
         app.run(host="0.0.0.0", port=port, debug=False)
     else:
         logging.getLogger("waitress.queue").setLevel(logging.ERROR)   # λιγότερες εγγραφές στην κάρτα SD
-        serve(app, host="0.0.0.0", port=port, threads=4)
+        # Κάθε browser ανοίγει έως 6 συνδέσεις. Με το αρχικό όριο του waitress (100), όταν μια τάξη
+        # ανοίγει το site μαζί, κάποιοι περιμένουν ώσπου να κλείσουν οι συνδέσεις των άλλων.
+        serve(app, host="0.0.0.0", port=port, threads=4, connection_limit=500)
