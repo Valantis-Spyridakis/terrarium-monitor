@@ -38,8 +38,8 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 
 | | | |
 |---|---|---|
-| <img src="docs/images/site-charts.png" width="380" alt="Γραφήματα στο θέμα Νύχτα"> | <img src="docs/images/site-phone.png" width="170" alt="Το site στο κινητό"> | <img src="docs/images/site-gameboy.png" width="170" alt="Το θέμα Game Boy"> |
-| Γραφήματα με μεγέθυνση, σύγκριση και αρχεία CSV | Στο κινητό | Θέμα Game Boy |
+| <img src="docs/images/site-charts.png" width="380" alt="Γραφήματα στο θέμα Νύχτα"> | <img src="docs/images/site-phone.png" width="170" alt="Το site στο κινητό"> | <img src="docs/images/site-retro.png" width="170" alt="Το θέμα Ρετρό"> |
+| Γραφήματα με μεγέθυνση, σύγκριση και αρχεία CSV | Στο κινητό | Θέμα Ρετρό |
 
 *(Οι εικόνες έχουν δοκιμαστικά δεδομένα.)*
 

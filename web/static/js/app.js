@@ -573,7 +573,7 @@
     }), h('p', {}, `Οι αισθητήρες διαβάζονται κάθε ${span(interval())}.`)));
   }
 
-  const THEMES = [['day', 'Ημέρα', 'sun'], ['night', 'Νύχτα', 'moon'], ['gb', 'Game Boy', 'pad']];
+  const THEMES = [['day', 'Ημέρα', 'sun'], ['night', 'Νύχτα', 'moon'], ['gb', 'Ρετρό', 'pad']];
   const MOTIONS = [['full', 'Πλήρης'], ['calm', 'Μειωμένη'], ['off', 'Καμία']];
   function setTheme(t, keep = true) {
     document.documentElement.dataset.theme = t;
