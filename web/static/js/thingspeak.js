@@ -178,7 +178,7 @@ const ThingSpeak = (() => {
     return out;
   }
 
-  // ---------- Σύνοψη: ρεκόρ, επιτεύγματα, ημέρες χωρίς προβλήματα ----------
+  // ---------- Σύνοψη: ρεκόρ και ημέρες χωρίς προβλήματα ----------
 
   const inside = (a, b, [lo, hi]) => a != null && b != null && (lo == null || a >= lo) && (hi == null || b <= hi);
 
@@ -189,7 +189,7 @@ const ThingSpeak = (() => {
       cols.forEach(c => {
         const v = g.map(r => r[c]), [lo, hi] = c === 'lux' ? [null, null] : LIMITS[c === 'percentage' ? 'soil' : c].ok;
         const positive = c === 'co2' ? v.filter(x => x > 0) : v;
-        out[c] = { min: positive.length ? low(positive) : null, max: high(v), avg: mean(v),
+        out[c] = { min: positive.length ? low(positive) : null, max: high(v),
           low: lo == null ? 0 : v.filter(x => x < lo).length, high: hi == null ? 0 : v.filter(x => x > hi).length };
       });
       if (cols.includes('lux')) out.light = lit(g) * 24;
@@ -239,18 +239,6 @@ const ThingSpeak = (() => {
     };
   }
 
-  /** Οι περισσότερες συνεχόμενες ημέρες που ισχύει το test. */
-  function streak(list, test) {
-    let best = 0, run = 0, prev = null;
-    list.forEach(r => {
-      const s = secs(r.day + ' 00:00:00'), good = test(r);
-      run = good ? (prev != null && s - prev === DAY ? run + 1 : 1) : 0;
-      prev = good ? s : null;
-      best = Math.max(best, run);
-    });
-    return best;
-  }
-
   function summary() {
     // raw >= 1000: ο αισθητήρας εδάφους είναι αποσυνδεδεμένος, όχι στεγνός
     const lists = { scd30: of('scd30'), tsl: of('tsl'), soil: of('soil').filter(r => r.raw < 1000) };
@@ -263,22 +251,9 @@ const ThingSpeak = (() => {
         records[c] = { min: best((x, y) => x < y), max: best((x, y) => x > y) };
       }
     }
-    const total = high(Object.values(lists).map(l => l.length));
-    const week = high(Object.keys(SENSORS).map(k => of(k).filter(r => r.s >= now() - 7 * DAY).length));
-    const soilMin = LIMITS.soil.ok[0] || 0;
     return {
-      total, since: Object.values(days).filter(l => l.length).map(l => l[0].day).sort()[0] || null, records, calm,
-      // επίτευγμα -> [πού βρίσκεται, στόχος]
-      badges: {
-        first: [Math.min(total, 1), 1], k1: [total, 1000], k10: [total, 10000],
-        month: [high(Object.values(days).map(l => l.length)), 30],
-        soil: [streak(days.soil, r => r.percentage.min >= soilMin), 7],
-        temp: [streak(days.scd30, r => inside(r.temperature.min, r.temperature.max, LIMITS.temperature.good)), 7],
-        humid: [streak(days.scd30, r => r.humidity.avg >= 70), 7],
-        light: [streak(days.tsl, r => inside(r.light, r.light, LIMITS.light.good)), 7],
-        uptime: [Math.min(100, Math.round(100 * week / (7 * DAY / interval()))), 95],
-        calm: [calm.best, 30],
-      },
+      total: high(Object.values(lists).map(l => l.length)),
+      since: Object.values(days).filter(l => l.length).map(l => l[0].day).sort()[0] || null, records, calm,
     };
   }
 

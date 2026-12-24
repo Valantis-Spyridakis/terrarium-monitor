@@ -77,6 +77,8 @@
 
   const PUBLIC = typeof ThingSpeak !== 'undefined';
   const SOURCE = PUBLIC ? 'Το ThingSpeak' : 'Το Raspberry Pi';
+  // Η δημόσια έκδοση δεν έχει τη σελίδα «Σύστημα» ούτε τα επιτεύγματα (δες index.html)
+  const STATUS = PUBLIC ? null : { href: '#systima', text: 'Κατάσταση αισθητήρων' };
 
   const store = { latest: null, day: null, summary: null };
   let clockShift = 0;   // διαφορά ρολογιού Pi και συσκευής
@@ -239,14 +241,14 @@
     if (!store.latest) return [['Μισό λεπτό', `Ζητάω τις μετρήσεις από ${PUBLIC ? 'το ThingSpeak' : 'το Raspberry Pi'}…`, null]];
     const list = [];
     const empty = Object.values(store.latest.latest).every(r => !r.timestamp);
-    if (empty) return [['Δεν υπάρχουν μετρήσεις', (PUBLIC ? 'Το ThingSpeak δεν έχει ακόμη καμία μέτρηση.' : 'Η βάση δεδομένων είναι ακόμη άδεια.') + ' Μόλις γίνει η πρώτη μέτρηση, οι τιμές θα εμφανιστούν εδώ.', { href: '#systima', text: 'Κατάσταση αισθητήρων' }]];
+    if (empty) return [['Δεν υπάρχουν μετρήσεις', (PUBLIC ? 'Το ThingSpeak δεν έχει ακόμη καμία μέτρηση.' : 'Η βάση δεδομένων είναι ακόμη άδεια.') + ' Μόλις γίνει η πρώτη μέτρηση, οι τιμές θα εμφανιστούν εδώ.', STATUS]];
     // Αν σταμάτησαν όλα μαζί, από το internet δεν φαίνεται αν φταίει το Pi, η σύνδεσή του ή οι αισθητήρες
     const silent = PUBLIC && Object.keys(SENSOR_NAMES).every(isStale);
-    if (silent) list.push(['Δεν έρχονται νέες μετρήσεις', `Η τελευταία μέτρηση έφτασε στο ThingSpeak πριν από ${span(now() - Math.max(...Object.keys(SENSOR_NAMES).map(stampOf)))}. Ίσως το Raspberry Pi είναι κλειστό ή δεν έχει σύνδεση στο internet.`, { href: '#systima', text: 'Κατάσταση αισθητήρων' }]);
+    if (silent) list.push(['Δεν έρχονται νέες μετρήσεις', `Η τελευταία μέτρηση έφτασε στο ThingSpeak πριν από ${span(now() - Math.max(...Object.keys(SENSOR_NAMES).map(stampOf)))}. Ίσως το Raspberry Pi είναι κλειστό ή δεν έχει σύνδεση στο internet.`, STATUS]);
     for (const [src, name] of Object.entries(SENSOR_NAMES)) {
       if (silent || !isStale(src)) continue;
       const t = stampOf(src);
-      list.push(['Ένας αισθητήρας δεν απαντά', `Ο αισθητήρας ${name} ${t ? `δεν έχει στείλει μέτρηση εδώ και ${span(now() - t)}` : 'δεν έχει στείλει ακόμη καμία μέτρηση'}. Έλεγξε τα καλώδια και τη σύνδεσή του.`, { href: '#systima', text: 'Κατάσταση αισθητήρων' }]);
+      list.push(['Ένας αισθητήρας δεν απαντά', `Ο αισθητήρας ${name} ${t ? `δεν έχει στείλει μέτρηση εδώ και ${span(now() - t)}` : 'δεν έχει στείλει ακόμη καμία μέτρηση'}. Έλεγξε τα καλώδια και τη σύνδεσή του.`, STATUS]);
     }
     const rs = METRICS.map(m => ({ m, r: reading(m) }));
     ['bad', 'warn'].forEach(level => rs.filter(x => x.r.level === level).forEach(({ m, r }) => {
@@ -282,7 +284,7 @@
       scd30: () => ['Αισθητήρας αέρα SCD30', `Βρίσκεται στο κάτω μέρος της λευκής θήκης, όπου ο αέρας μπαίνει από τις σχισμές. Μετρά το διοξείδιο του άνθρακα (${v('co2')} ppm), τη θερμοκρασία (${v('temperature')} °C) και την υγρασία του αέρα (${v('humidity')}%). Το λαμπάκι δείχνει την κατάσταση του CO2: πράσινο, κίτρινο ή κόκκινο.`, link('co2')],
       probe: () => ['Αισθητήρας εδάφους', `Είναι χωρητικός αισθητήρας. Η μαύρη λάμα του βρίσκεται μέσα στο χώμα και ανιχνεύει πόσο νερό υπάρχει γύρω της. Τώρα η υγρασία του χώματος είναι ${v('percentage')}%. Η τιμή φτάνει στο Raspberry Pi μέσω του Arduino.`, link('percentage')],
       soil: () => ['Χώμα και χαλίκι', `Το σκούρο τμήμα δείχνει το υγρό χώμα και ανεβαίνει όσο αυξάνεται η υγρασία, που τώρα είναι ${v('percentage')}%. Το χαλίκι από κάτω συγκεντρώνει το επιπλέον νερό, ώστε να μη σαπίζουν οι ρίζες.`, link('percentage')],
-      pi: () => ['Raspberry Pi', `Είναι ο μικρός υπολογιστής του συστήματος. Κάθε ${span(interval())} διαβάζει τους αισθητήρες και αποθηκεύει τις τιμές στη βάση δεδομένων. ${PUBLIC ? 'Τις στέλνει και στο ThingSpeak, από όπου τις διαβάζει η ιστοσελίδα που βλέπεις.' : 'Από αυτόν φορτώνει και η ιστοσελίδα που βλέπεις.'}`, { href: '#systima', text: 'Κατάσταση συστήματος' }],
+      pi: () => ['Raspberry Pi', `Είναι ο μικρός υπολογιστής του συστήματος. Κάθε ${span(interval())} διαβάζει τους αισθητήρες και αποθηκεύει τις τιμές στη βάση δεδομένων. ${PUBLIC ? 'Τις στέλνει και στο ThingSpeak, από όπου τις διαβάζει η ιστοσελίδα που βλέπεις.' : 'Από αυτόν φορτώνει και η ιστοσελίδα που βλέπεις.'}`, PUBLIC ? null : { href: '#systima', text: 'Κατάσταση συστήματος' }],
       arduino: () => ['Arduino', 'Ο αισθητήρας εδάφους δίνει αναλογικό σήμα, που το Raspberry Pi δεν μπορεί να διαβάσει απευθείας. Το Arduino μετατρέπει το σήμα σε αριθμό και τον στέλνει στο Raspberry Pi με καλώδιο USB.', null],
       frog: () => messages()[++sayIndex % messages().length],
     };
@@ -537,6 +539,7 @@
     }
 
     renderCalm(s.calm);
+    if (PUBLIC) return;
 
     const list = Object.entries(BADGES).map(([id, [ic, name, text]]) => ({ ic, name, text: text(), at: s.badges[id][0], goal: s.badges[id][1] }));
     $('badge-count').textContent = `${list.filter(b => b.at >= b.goal).length}/${list.length}`;
@@ -554,7 +557,6 @@
   // ---------- Σύστημα ----------
 
   async function loadPi() {
-    if (!$('pi')) return;   // στη δημόσια έκδοση δεν φαίνεται η κατάσταση του Pi
     let p;
     try { p = await api('pi'); } catch (e) { return; }
     const row = (label, value, part, hot) => h('div', { class: 'row' }, h('span', {}, label), h('b', {}, value), part == null ? null : meter(part, 24, null, hot));
@@ -601,6 +603,7 @@
   let motionNow = 'full';
   function renderChoices(m) {
     if (m) motionNow = m;
+    if (PUBLIC) return;
     const fill = (id, options, current, pick) => $(id).replaceChildren($(id).querySelector('legend'),
       ...options.map(([v, label, g]) => h('button', { class: 'btn', type: 'button', 'aria-pressed': String(v === current), onclick: () => pick(v) }, g && glyph(g), label)));
     fill('set-theme', THEMES, document.documentElement.dataset.theme, setTheme);
@@ -620,7 +623,7 @@
         h('span', { id: 'limits-note', role: 'status' }, 'Αν ένα πεδίο μείνει κενό, δεν ισχύει όριο από εκείνη την πλευρά.')));
   }
   function limitsChanged(note) { renderLimits(); renderAll(); sayIndex = 0; say(messages()[0]); $('limits-note').textContent = note; }
-  $('limits').addEventListener('submit', e => {
+  if (!PUBLIC) $('limits').addEventListener('submit', e => {
     e.preventDefault();
     const limits = {};
     LIMIT_ROWS.forEach(([k]) => { limits[k] = { good: [null, null], ok: [null, null] }; });
@@ -647,7 +650,7 @@
 
   // ---------- Σελίδες και ανανέωση ----------
 
-  const VIEWS = ['arxiki', 'grafimata', 'fyta', 'rekor', 'systima'];
+  const VIEWS = ['arxiki', 'grafimata', 'fyta', 'rekor', ...(PUBLIC ? [] : ['systima'])];
   let page = 'arxiki', target = null;
   const done = {};   // για ποια μέτρηση έχει ήδη φορτώσει κάθε κομμάτι
 
