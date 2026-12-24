@@ -18,7 +18,20 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 έκδοση, με τις μετρήσεις από το ThingSpeak.
 
 **[Αναλυτική τεκμηρίωση](docs/DOCUMENTATION.md)**: υλικά, συνδεσμολογία, 3D μοντέλα,
-βάση δεδομένων, site, ThingSpeak και αντιμετώπιση προβλημάτων.
+βάση δεδομένων, site, ThingSpeak, αντίγραφα ασφαλείας, αντιμετώπιση προβλημάτων και δοκιμές σε
+υπολογιστή.
+
+**[Οδηγίες επαναφοράς](docs/RECOVERY.md)**: τι κάνεις αν χαλάσει η κάρτα SD του Pi.
+
+## Πώς δουλεύει
+
+1. **Μέτρηση:** κάθε 15 λεπτά το Pi διαβάζει τους αισθητήρες και γράφει τις τιμές σε βάση SQLite.
+2. **Site στο σχολείο:** το Pi δείχνει τις μετρήσεις στο τοπικό δίκτυο, ακόμα και χωρίς internet.
+3. **Site από παντού:** το Pi στέλνει τις μετρήσεις στο ThingSpeak, και από εκεί τις διαβάζει η
+   δημόσια έκδοση στο GitHub Pages. Το Pi δεν ανοίγει στο internet.
+4. **Αντίγραφα:** κάθε νύχτα στις 03:30 η βάση αντιγράφεται σε USB, αν έχεις διαλέξει ένα.
+5. **Ενημέρωση:** γύρω στις 04:00 το Pi παίρνει τη νέα έκδοση από το GitHub, αν το έχεις
+   ενεργοποιήσει.
 
 ## Το terrarium
 
@@ -50,11 +63,11 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 - Κάθε μέτρηση έχει μια σύντομη εξήγηση: τι είναι και γιατί αλλάζει.
 - Ημέρες χωρίς προβλήματα, με ημερολόγιο και με το τι έγινε κάθε φορά.
 - Περιγραφή, φροντίδα και ιδανικές συνθήκες για κάθε φυτό.
-- Ρεκόρ μετρήσεων και επιτεύγματα.
+- Ρεκόρ μετρήσεων και, στο site του Pi, επιτεύγματα και κατάσταση του συστήματος.
 - Τα γραφικά σχεδιάζονται στον browser του επισκέπτη, οπότε το Pi (1 GB RAM) δεν επιβαρύνεται.
 - Δουλεύει και χωρίς internet, αφού όλα βρίσκονται στο Pi.
-- Υπάρχει και [δημόσια έκδοση](docs/DOCUMENTATION.md#δημόσια-έκδοση-github-pages) στο GitHub
-  Pages, που ανοίγει από οπουδήποτε και διαβάζει τις μετρήσεις από το ThingSpeak.
+- Η [δημόσια έκδοση](docs/DOCUMENTATION.md#δημόσια-έκδοση-github-pages) ανοίγει από οπουδήποτε και
+  ενημερώνεται μόνη της όταν αλλάζει το site στο `main`.
 
 Τα όρια και τα φυτά αλλάζουν στο [`web/config.py`](web/config.py).
 
@@ -70,11 +83,14 @@ Smart terrarium monitoring and data logging with Arduino and Raspberry Pi.
 | `scripts/read_sensors.py` | Διαβάζει όλους τους αισθητήρες και γράφει στη βάση |
 | `scripts/setup_db.py` | Φτιάχνει τη βάση και τους πίνακες |
 | `scripts/calibrate.py` | Βαθμονόμηση των αισθητήρων, με οδηγίες |
-| `scripts/backup.py` | Αντίγραφα ασφαλείας της βάσης σε USB, με οδηγίες |
+| `scripts/backup.py` | Αντίγραφα ασφαλείας σε USB, με οδηγίες |
+| `scripts/build_public.py` | Φτιάχνει τη δημόσια έκδοση του site. Τρέχει στο GitHub, όχι στο Pi |
+| `scripts/auto_update.sh` | Αυτόματη ενημέρωση του Pi από το GitHub |
 | `web/` | Η ιστοσελίδα (Flask) στη θύρα 5000. Όρια και φυτά στο `web/config.py` |
 | `enclosure/` | Το σπιτάκι των αισθητήρων για 3D εκτύπωση (STL) |
 | `systemd/` | Ρυθμίσεις για αυτόματη εκκίνηση (τις εγκαθιστά το `install.sh`) |
-| `docs/` | Τεκμηρίωση και εικόνες |
+| `docs/` | Τεκμηρίωση, οδηγίες επαναφοράς και εικόνες |
+| `.github/workflows/` | Δημοσιεύει τη δημόσια έκδοση στο GitHub Pages |
 | `install.sh` | Εγκατάσταση με μία εντολή |
 | `database/` | Η βάση `terrarium.db`. Φτιάχνεται στην εγκατάσταση, δεν ανεβαίνει στο GitHub |
 
@@ -152,31 +168,44 @@ cd ~/terrarium-monitor && sudo .venv/bin/python scripts/backup.py setup
 του USB δεν πειράζονται.
 [Περισσότερα](docs/DOCUMENTATION.md#αντίγραφα-ασφαλείας-σε-usb)
 
+Πότε έγινε το τελευταίο αντίγραφο:
+
+```bash
+cd ~/terrarium-monitor && sudo .venv/bin/python scripts/backup.py status
+```
+
 **Χάλασε η κάρτα SD;** Ακολούθησε τις [οδηγίες επαναφοράς](docs/RECOVERY.md). Υπάρχουν και μέσα
 στο USB, στο αρχείο `terrarium-backup/README.txt`.
 
 ## Χρήσιμες εντολές
 
-```bash
-systemctl status terrarium-web terrarium-read.timer
-```
+Τρέχουν το site και οι μετρήσεις;
 
 ```bash
-journalctl -u terrarium-read -n 20
+systemctl status terrarium-web terrarium-read.timer --no-pager
 ```
+
+Τελευταίες μετρήσεις και σφάλματα:
+
+```bash
+journalctl -u terrarium-read -n 20 --no-pager
+```
+
+Ενημέρωση από το GitHub. Εγκαθιστά ξανά τις υπηρεσίες χωρίς να πειράξει τη βάση:
 
 ```bash
 cd ~/terrarium-monitor && git pull && ./install.sh
 ```
-
-Η τελευταία φέρνει τις αλλαγές από το GitHub και εγκαθιστά ξανά τις υπηρεσίες
-χωρίς να πειράξει τη βάση.
 
 Για **αυτόματη ενημέρωση κάθε νύχτα** από το GitHub:
 
 ```bash
 cd ~/terrarium-monitor && AUTO_UPDATE=1 ./install.sh
 ```
+
+Κάτι δεν δουλεύει; Δες την [αντιμετώπιση προβλημάτων](docs/DOCUMENTATION.md#13-αντιμετώπιση-προβλημάτων).
+Για αλλαγές στον κώδικα, το site τρέχει και
+[σε υπολογιστή, χωρίς αισθητήρες](docs/DOCUMENTATION.md#16-δοκιμές-και-αλλαγές-στον-κώδικα).
 
 ## Μεταφορά των μετρήσεων από παλιό Pi
 Αν έχεις αντίγραφα σε USB, ακολούθησε τις [οδηγίες επαναφοράς](docs/RECOVERY.md). Αλλιώς, μετά
