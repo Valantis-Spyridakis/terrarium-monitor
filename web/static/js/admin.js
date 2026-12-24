@@ -38,6 +38,8 @@ const Admin = (() => {
     usb: ['Ψάχνω για USB…', 'Χρειάζεται λίγα δευτερόλεπτα.', 'Επιλογή USB', 'Η αναζήτηση δεν έγινε'],
     use_usb: ['Γράφεται το πρώτο αντίγραφο…', 'Μη βγάλεις το USB ώσπου να τελειώσει.', 'Το USB είναι έτοιμο', 'Δεν έγινε αντίγραφο'],
     stop_backups: ['Σταματούν τα αντίγραφα…', '', 'Τα αντίγραφα σταμάτησαν', 'Δεν άλλαξε τίποτα'],
+    find_copies: ['Ψάχνω για αντίγραφα…', 'Κοιτάζω αν υπάρχουν στα USB που είναι συνδεδεμένα στο Pi.', 'Επαναφορά από USB', 'Η αναζήτηση δεν έγινε'],
+    restore: ['Γίνεται επαναφορά…', 'Μη βγάλεις το USB ώσπου να τελειώσει.', 'Η επαναφορά έγινε', 'Δεν έγινε επαναφορά'],
     check_update: ['Γίνεται έλεγχος…', 'Κοιτάζω αν υπάρχει νέα έκδοση στο GitHub.', '', 'Ο έλεγχος δεν έγινε'],
     update: ['Γίνεται ενημέρωση…', 'Μπορεί να κρατήσει μερικά λεπτά. Το site θα σταματήσει για λίγο και θα ανοίξει ξανά μόνο του.', 'Η ενημέρωση έγινε', 'Η ενημέρωση δεν έγινε'],
     calibrate: ['Γίνεται βαθμονόμηση…', 'Ακολούθησε τα βήματα πιο κάτω. Ώσπου να τελειώσει, οι αυτόματες μετρήσεις παραλείπονται.', 'Η βαθμονόμηση τελείωσε', 'Η βαθμονόμηση δεν έγινε'],
@@ -157,6 +159,7 @@ const Admin = (() => {
   }
   async function finish() {
     const [, , done, failed] = JOBS[job.do], result = job;
+    if (result.do === 'restore' && result.state === 'done') return reload([done, result.text]);      // άλλαξαν όλα τα γραφήματα και ίσως τα όρια
     let title = result.state === 'done' ? done : failed, text = result.text, worry = result.state !== 'done';
     if (result.do === 'check_update' && !worry) {
       update = result.data;
@@ -165,12 +168,13 @@ const Admin = (() => {
         : ['Υπάρχει νέα έκδοση', update.blocked ? `${update.blocked} Δες την «Αντιμετώπιση προβλημάτων» στην τεκμηρίωση.` : `Η νεότερη αλλαγή είναι από τις ${tools.date(update.date * 1000)}. Πάτησε «Εγκατάσταση» για να μπει στο Pi. Οι μετρήσεις δεν πειράζονται.`];
     }
     if (result.do === 'usb' && !worry) { open = 'usb'; text = result.data.usable.length ? 'Διάλεξε πιο κάτω σε ποιο USB θα γράφονται τα αντίγραφα.' : 'Δεν βρέθηκε USB για αντίγραφα.'; }
+    if (result.do === 'find_copies' && !worry) { open = 'restore'; text = result.data.usable.length ? 'Διάλεξε πιο κάτω από ποιο USB θα γίνει.' : 'Δεν βρέθηκε USB με αντίγραφα του terrarium.'; }
     if (result.do === 'use_usb' && !worry) open = null;
     if (result.do === 'update') update = null;
     try { await refresh(); } catch (e) { if (e.locked) return; }
     say(title, text, worry);
     tools.refresh();
-    if (result.do === 'usb' && !worry) scrollToDetail();
+    if (['usb', 'find_copies'].includes(result.do) && !worry) scrollToDetail();
   }
   /** Μετά την ενημέρωση το site ξεκίνησε ξανά: η σελίδα φορτώνει τη νέα έκδοση. */
   async function updated() {
@@ -179,6 +183,10 @@ const Admin = (() => {
       const last = [...(await call('status')).events].reverse().find(e => e.kind === 'update');
       if (last && !last.ok) note = [JOBS.update[3], `Ενημέρωση: ${last.text}.`, true];
     } catch (e) { if (e.locked) return; }
+    reload(note);
+  }
+  /** Φορτώνει ξανά το site και μετά ο βάτραχος λέει το note. */
+  function reload(note) {
     try { sessionStorage.setItem(NOTE, JSON.stringify(note)); } catch (e) { /* χωρίς αποθήκευση */ }
     location.reload();
   }
@@ -244,7 +252,8 @@ const Admin = (() => {
         on ? 'Το Pi θα παίρνει μόνο του τις νέες εκδόσεις, κάθε νύχτα γύρω στις 04:00.' : 'Το Pi θα ενημερώνεται μόνο όταν το ζητάς από εδώ.'), { pressed: String(data.auto_update === on) }))),
       row('Όρια των μετρήσεων, για όλους', more('Αλλαγή', 'limits')),
       row('Κλειδί ThingSpeak', more(data.key ? 'Αλλαγή' : 'Προσθήκη', 'key')),
-      row('Βαθμονόμηση αισθητήρων', more('Βήμα-βήμα', 'calibrate')));
+      row('Βαθμονόμηση αισθητήρων', more('Βήμα-βήμα', 'calibrate')),
+      row('Παλιές μετρήσεις από USB', button(open === 'restore' ? 'Κλείσιμο' : 'Επαναφορά', () => open === 'restore' ? toggle('restore') : start('find_copies'), { expanded: String(open === 'restore') })));
 
     el.events.replaceChildren(data.events.length
       ? h('ul', {}, [...data.events].reverse().map(e => h('li', { class: e.ok ? null : 's-bad' }, h('span', {}, when(e.at * 1000)), h('span', {}, ...rich(`${KINDS[e.kind]}: ${e.text}`)))))
@@ -295,7 +304,7 @@ const Admin = (() => {
   function renderDetail() {
     // Ξαναφτιάχνεται μόνο όταν αλλάξει κάτι, ώστε να μη σβήνεται ό,τι γράφει εκείνη την ώρα ο χρήστης
     const calibrating = open === 'calibrate' && job && job.do === 'calibrate' && job.state === 'running';
-    const key = JSON.stringify([open, calibrating && job, open === 'usb' && [job, data.backup], open === 'limits' && data.limits, open === 'key' && data.key]);
+    const key = JSON.stringify([open, calibrating && job, open === 'usb' && [job, data.backup], open === 'restore' && job, open === 'limits' && data.limits, open === 'key' && data.key]);
     if (key !== shown) {
       shown = key;
       el.detail.hidden = !open;
@@ -315,6 +324,16 @@ const Admin = (() => {
         ...list.unusable.map(name => h('p', {}, `${name}: δεν αναγνωρίζεται η διαμόρφωσή του. Αν το σύνδεσες μόλις τώρα, κάνε νέα αναζήτηση. Αλλιώς χρειάζεται format ως FAT32 ή exFAT σε υπολογιστή, που σβήνει όλα τα αρχεία του.`)),
         !list.usable.length && h('p', {}, 'Σύνδεσε ένα USB στο Raspberry Pi και κάνε νέα αναζήτηση.'),
         h('div', { class: 'group' }, button('Νέα αναζήτηση', () => start('usb')), b && button('Διακοπή αντιγράφων', () => start('stop_backups')), button('Κλείσιμο', () => toggle('usb')))].filter(Boolean);
+    },
+    restore() {
+      const list = job && job.do === 'find_copies' && job.state === 'done' ? job.data : { usable: [], unusable: [] };
+      return [h('h2', {}, 'Επαναφορά από USB'),
+        h('p', {}, 'Χρειάζεται μετά από νέα εγκατάσταση, π.χ. αν χάλασε η κάρτα SD. Οι μετρήσεις του USB προστίθενται σε όσες υπάρχουν στο Pi και δεν σβήνεται καμία. Η βαθμονόμηση, τα όρια και το κλειδί του ThingSpeak επανέρχονται μόνο αν λείπουν από το Pi.'),
+        ...list.usable.map(usb => h('div', { class: 'option' }, h('div', {}, h('b', {}, usb.name), h('small', {}, `Τελευταίο αντίγραφο: ${when(tools.parse(usb.latest))}`)),
+          button('Επαναφορά', () => start('restore', { uuid: usb.uuid }), { main: true }))),
+        ...list.unusable.map(name => h('p', {}, `${name}: δεν αναγνωρίζεται η διαμόρφωσή του. Αν το σύνδεσες μόλις τώρα, κάνε νέα αναζήτηση. Αλλιώς δοκίμασέ το σε υπολογιστή. Μην κάνεις format, γιατί σβήνει όλα τα αρχεία του.`)),
+        !list.usable.length && !running() && h('p', {}, 'Σύνδεσε στο Raspberry Pi το USB με τα αντίγραφα και κάνε νέα αναζήτηση.'),
+        h('div', { class: 'group' }, button('Νέα αναζήτηση', () => start('find_copies')), button('Κλείσιμο', () => toggle('restore')))].filter(Boolean);
     },
     limits() {
       const form = h('form', {

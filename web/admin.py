@@ -243,6 +243,17 @@ def do_stop_backups(job):
     return "done", "Τα αυτόματα αντίγραφα σταμάτησαν. Όσα υπάρχουν στο USB μένουν στη θέση τους."
 
 
+def do_find_copies(job):
+    job.data = manage("find_copies")
+    return "done", ""
+
+
+def do_restore(job):
+    text = manage("restore", uuid=job.details.get("uuid"))["text"]
+    log("επαναφορά από USB")
+    return "done", text
+
+
 def do_check_update(job):
     job.data = manage("check_update")
     return "done", ""
@@ -297,6 +308,7 @@ def stop_if_forgotten(job, process):
 
 JOBS = {
     "read": do_read, "backup": do_backup, "usb": do_usb, "use_usb": do_use_usb, "stop_backups": do_stop_backups,
+    "find_copies": do_find_copies, "restore": do_restore,
     "check_update": do_check_update, "update": do_update, "calibrate": do_calibrate,
 }
 

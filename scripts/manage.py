@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import backup
+import restore
 from backup import BASE_DIR, BackupError, run
 
 READ, BACKUP, UPDATE = "terrarium-read.service", "terrarium-backup.service", "terrarium-update.service"
@@ -196,6 +197,17 @@ def stop_backups(request):
     return run_backup_script("off")
 
 
+def find_copies(request):
+    backup.only_one()
+    usable, unusable = restore.find_copies(backup.USB_WAIT)
+    return {"usable": [{"uuid": usb["uuid"], "name": usb["name"], "latest": usb["latest"]} for usb in usable], "unusable": unusable}
+
+
+def restore_usb(request):
+    backup.only_one()
+    return {"text": restore.restore(backup.connected(str(request.get("uuid"))))}
+
+
 # ---------- Ενημέρωση ----------
 
 def git(*command):
@@ -265,6 +277,8 @@ ACTIONS = {
     "usb": list_usb,
     "use_usb": use_usb,
     "stop_backups": stop_backups,
+    "find_copies": find_copies,
+    "restore": restore_usb,
     "check_update": check_update,
     "update": update_now,
     "interval": set_interval,
