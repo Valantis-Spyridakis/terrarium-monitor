@@ -227,7 +227,7 @@ const Admin = (() => {
     el.title = h('b', { class: 'say-title' });
     el.text = h('p', {});
     for (const part of ['cards', 'detail', 'settings', 'events']) el[part] = h('div');
-    el.say = h('div', { class: 'panel dialog admin-say', 'aria-live': 'polite' }, el.frog, h('div', { class: 'dialog-text' }, el.title, el.text));
+    el.say = h('div', { class: 'panel dialog admin-say', 'aria-live': 'polite' }, h('div', { class: 'speaker' }, el.frog, h('b', {}, 'Δημήτρης')), h('div', { class: 'dialog-text' }, el.title, el.text));
     el.cards.className = 'tasks';
     el.detail.className = 'panel box';
     el.events.className = 'events';
