@@ -1,4 +1,4 @@
-/* Χρώματα: κάθε θέμα αλλάζει μόνο αυτές τις μεταβλητές */
+/* Χρώματα: κάθε θέμα και κάθε γιορτή αλλάζει μόνο αυτές τις μεταβλητές */
 :root {
   --u: 4px;                     /* ένα «pixel» του πλαισίου */
   --bg1: #88a96c; --bg2: #7fa164;
@@ -32,6 +32,60 @@
   --co2: #0f380f; --temp: #0f380f; --hum: #0f380f; --lux: #0f380f; --soil: #0f380f;
   --on-bg: #0f380f;
 }
+
+/* Γιορτές: άλλο φόντο, κορνίζα και κουμπιά, στην Ημέρα και στη Νύχτα. Το Ρετρό κρατάει τα πράσινά του.
+   Τα σχέδια (--motif, --trim) τα φτιάχνει το holidays.js. */
+[data-holiday="xristougenna"][data-theme="day"] {
+  --bg1: #a9c4cf; --bg2: #9fbcc8; --on-bg: #14262f; --frame: #b23a34; --frame-hi: #de7a6a; --frame-lo: #7c2220; --accent: #1f6b3a; --on-accent: #fff6e8;
+}
+[data-holiday="xristougenna"][data-theme="night"] {
+  --bg1: #12243a; --bg2: #152a43; --frame: #8e2f33; --frame-hi: #c25a55; --frame-lo: #5c1d22; --accent: #7fd08a; --on-accent: #0b2414;
+}
+[data-holiday="protoxronia"][data-theme="day"] {
+  --bg1: #2b3566; --bg2: #2f3a6e; --on-bg: #f3ecd2; --frame: #c9972f; --frame-hi: #f0cf6a; --frame-lo: #8a621a; --accent: #3a3f8f; --on-accent: #fff6e8;
+}
+[data-holiday="protoxronia"][data-theme="night"] {
+  --bg1: #14163a; --bg2: #171a42; --frame: #a77f2b; --frame-hi: #d9b75a; --frame-lo: #6b4f18; --accent: #f2cf5b; --on-accent: #241a02;
+}
+[data-holiday="ierarxes"][data-theme="day"] {
+  --bg1: #41705c; --bg2: #3b6855; --on-bg: #f4f2dc; --frame: #b0703f; --frame-hi: #d9a063; --frame-lo: #85502b; --accent: #2a5f9c; --on-accent: #fff6e8;
+}
+[data-holiday="ierarxes"][data-theme="night"] {
+  --bg1: #12261e; --bg2: #152c23; --on-bg: #dbe7d6; --frame: #7d5633; --frame-hi: #ab7c4e; --frame-lo: #523619; --accent: #8fc4f0; --on-accent: #0a1a2b;
+}
+[data-holiday="apokries"][data-theme="day"] {
+  --bg1: #cfa9d6; --bg2: #c69ccf; --on-bg: #2b1233; --frame: #6a3f9c; --frame-hi: #a77bd6; --frame-lo: #47276e; --accent: #a8286f; --on-accent: #fff6e8;
+}
+[data-holiday="apokries"][data-theme="night"] {
+  --bg1: #251639; --bg2: #2a1a40; --on-bg: #ecdcf5; --frame: #6a45a0; --frame-hi: #9b78d0; --frame-lo: #442a6b; --accent: #ff9ad0; --on-accent: #2a0d1c;
+}
+[data-holiday="kathara"][data-theme="day"] {
+  --bg1: #a3d3ec; --bg2: #97cae6; --on-bg: #0f2a3a; --frame: #d9822b; --frame-hi: #ffc06a; --frame-lo: #9c5a14; --accent: #1f62a0; --on-accent: #fff6e8;
+}
+[data-holiday="kathara"][data-theme="night"] {
+  --bg1: #10263a; --bg2: #132b42; --on-bg: #d8e8f2; --frame: #a3661f; --frame-hi: #d99a4a; --frame-lo: #6e4313; --accent: #ffc06a; --on-accent: #2a1602;
+}
+[data-holiday="martiou25"][data-theme="day"],
+[data-holiday="oktovriou28"][data-theme="day"] {
+  --bg1: #a9cdea; --bg2: #9dc4e5; --on-bg: #0c2440; --frame: #1f5fa8; --frame-hi: #6aa5de; --frame-lo: #123f78; --accent: #0d5eaf; --on-accent: #ffffff;
+}
+[data-holiday="martiou25"][data-theme="night"],
+[data-holiday="oktovriou28"][data-theme="night"] {
+  --bg1: #0c1d3a; --bg2: #0f2344; --on-bg: #dbe9f7; --frame: #2a62a5; --frame-hi: #5d93d1; --frame-lo: #173e6e; --accent: #8cc2f5; --on-accent: #07182d;
+}
+[data-holiday="pasxa"][data-theme="day"] {
+  --bg1: #bcd98d; --bg2: #b1d080; --on-bg: #1d2f0f; --frame: #a83a63; --frame-hi: #e184a6; --frame-lo: #742243; --accent: #b3202f; --on-accent: #fff6e8;
+}
+[data-holiday="pasxa"][data-theme="night"] {
+  --bg1: #1a2a17; --bg2: #1e301a; --on-bg: #dfe9cf; --frame: #8c3557; --frame-hi: #c76d92; --frame-lo: #5c1f39; --accent: #ff9a9f; --on-accent: #2e0a0d;
+}
+[data-holiday="protomagia"][data-theme="day"] {
+  --bg1: #f2d784; --bg2: #edcf75; --on-bg: #33260a; --frame: #4f9a3a; --frame-hi: #94d65c; --frame-lo: #2f6a2c; --accent: #b02d69; --on-accent: #fff6e8;
+}
+[data-holiday="protomagia"][data-theme="night"] {
+  --bg1: #2a2410; --bg2: #302913; --on-bg: #efe6c4; --frame: #3f7a33; --frame-hi: #74b356; --frame-lo: #264f20; --accent: #f27bb4; --on-accent: #2a0d1c;
+}
+
 [data-theme="gb"] .ic, [data-theme="gb"] .plant-pic canvas, [data-theme="gb"] .frog { filter: grayscale(1) sepia(1) hue-rotate(45deg) saturate(3) brightness(.8); }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -39,7 +93,8 @@
 html { overflow-y: scroll; }
 body {
   font: 500 21px/1.3 Handjet, 'Courier New', monospace; color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
-  background: conic-gradient(var(--bg2) 25%, var(--bg1) 0 50%, var(--bg2) 0 75%, var(--bg1) 0) 0 0 / 64px 64px;
+  background: var(--motif, none) 2px 2px / 128px 128px, conic-gradient(var(--bg2) 25%, var(--bg1) 0 50%, var(--bg2) 0 75%, var(--bg1) 0) 0 0 / 64px 64px;
+  image-rendering: pixelated;
   word-spacing: 2px;
 }
 h1, h2, h3 { font-family: 'Press Start 2P', monospace; font-weight: 400; line-height: 1.4; text-wrap: balance; }
@@ -90,6 +145,10 @@ canvas { image-rendering: pixelated; display: block; }
 .tools .btn { background: transparent; color: inherit; box-shadow: none; margin: 0; }
 .tools .btn:hover { background: color-mix(in srgb, currentColor 16%, transparent); }
 [data-theme="gb"] .top { color: #c4de4a; }
+/* Γιρλάντα κάτω από την κεφαλίδα, μόνο στις γιορτές */
+.trim { display: none; position: relative; height: 0; pointer-events: none; }
+[data-holiday] .trim { display: block; }
+.trim::before { content: ''; position: absolute; inset: var(--u) 0 auto; height: 20px; background: var(--trim) center top / calc(var(--trim-w) * 2px) 20px repeat-x; }
 .alert { width: 100%; max-width: 1240px; margin: 20px auto 0; padding: 12px 18px; background: var(--bad); color: #fff; font-weight: 700; }
 [data-theme="night"] .alert { color: #2a0906; }
 
@@ -106,7 +165,7 @@ main { flex: 1; width: 100%; max-width: 1272px; margin: 0 auto; padding: 20px 16
 .clock { font: 16px/1 'Press Start 2P', monospace; color: #fff8d8; background: rgb(20 14 12 / .62); padding: 10px; }
 
 .dialog { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 14px 18px; min-height: 112px; border-top: var(--u) solid var(--frame); }
-canvas.frog { width: 72px; height: 60px; }
+canvas.frog { width: 72px; height: auto; }
 .dialog-text { min-width: 0; }
 .dialog-text p { font-size: 23px; line-height: 1.25; max-width: 70ch; text-wrap: pretty; }
 #say-title { color: var(--muted); font-size: 19px; }
@@ -293,7 +352,7 @@ legend { font-weight: 700; margin-bottom: 6px; }
 /* Πλήρης οθόνη: μόνο η σκηνή και οι τιμές */
 #kiosk-off { display: none; pointer-events: auto; }
 .kiosk #kiosk-off { display: inline-flex; }
-.kiosk .top, .kiosk .foot, .kiosk .fresh, .kiosk .dialog-actions, .kiosk .view:not(#v-arxiki) { display: none !important; }
+.kiosk .top, .kiosk .trim, .kiosk .foot, .kiosk .fresh, .kiosk .dialog-actions, .kiosk .view:not(#v-arxiki) { display: none !important; }
 .kiosk main { flex: none; max-width: none; padding: 0; height: 100vh; }
 .kiosk .view { height: 100%; grid-template-rows: 1fr auto auto; gap: 0; }
 .kiosk .calm { margin: 0; box-shadow: none; padding: 8px 18px; border-top: var(--u) solid var(--frame); }
@@ -301,6 +360,7 @@ legend { font-weight: 700; margin-bottom: 6px; }
 .kiosk .scene { display: grid; place-content: center; min-height: 0; }
 .kiosk .dialog { min-height: 0; padding: 10px 18px; }
 .kiosk .dialog-text p { max-width: none; }
+[data-holiday] .kiosk canvas.frog { width: 54px; }   /* με το καπέλο ψηλώνει, και αλλιώς θα μίκραινε η σκηνή */
 .kiosk .cards { gap: 0; background: var(--ink); }
 .kiosk .card { margin: 4px; box-shadow: none; }
 .kiosk .card canvas, .kiosk .card .trend { display: none; }
@@ -323,9 +383,10 @@ legend { font-weight: 700; margin-bottom: 6px; }
   .tabs a { flex: 1; flex-direction: column; justify-content: center; gap: 4px; padding: 8px 0; min-height: 62px; font-size: 17px; line-height: 1; }
   .tabs .gl { display: block; width: 27px; height: 27px; }
   main { padding: 10px 6px 24px; }
+  [data-holiday] main { padding-top: 20px; }
   .view { gap: 12px; }
   .dialog { grid-template-columns: auto 1fr; padding: 12px; gap: 8px 12px; align-items: start; }
-  canvas.frog { width: 54px; height: 45px; }
+  canvas.frog { width: 54px; }
   .dialog-text p { font-size: 21px; min-height: 4em; }
   .dialog-actions { grid-column: 1 / -1; }
   .hud { padding: 6px; }

@@ -176,7 +176,17 @@
   /** Η λάμπα εμφανίζεται αναμμένη από το ίδιο όριο lux που μετράει και τις ώρες φωτός. Χωρίς πρόσφατη μέτρηση μένει σβηστή. */
   function lampOn() { const r = reading(metric('lux')); return !r.stale && r.value >= CONFIG.lightOnLux; }
 
+  const askedHoliday = new URLSearchParams(location.search).get('giorti');   // για δοκιμή (δες holidays.js)
+  let holiday = null;
+  /** Βάζει ή βγάζει τα γιορτινά, με την ημερομηνία του Pi. Ελέγχεται κάθε λεπτό, για τις οθόνες που μένουν ανοιχτές. */
+  function checkHoliday() {
+    const next = askedHoliday ? Holidays.get(askedHoliday) : Holidays.on(new Date(now())), id = next ? next.id : undefined;
+    if (!askedHoliday && saved.holiday !== id) save({ holiday: id });
+    if (next !== holiday || document.documentElement.dataset.holiday !== id) { holiday = next; Holidays.dress(holiday); layoutSpots(); }
+  }
+
   function renderScene() {
+    checkHoliday();
     const all = METRICS.map(reading), by = k => reading(metric(k));
     const soil = by('percentage'), co2 = by('co2'), temp = by('temperature'), d = new Date(now());
     Scene.set({
@@ -185,14 +195,15 @@
       hot: temp.level !== 'good' && temp.dir > 0,
       mood: all.some(r => r.level === 'bad') ? 'worry' : 'open',
       co2Color: { good: '#6be05a', warn: '#ffc93c', bad: '#ff5a45' }[co2.level],
-      hour: d.getHours() + d.getMinutes() / 60, date: d,
+      hour: d.getHours() + d.getMinutes() / 60, date: d, holiday,
     });
     drawFrog($('portrait'), all.some(r => r.level === 'bad'));
   }
   function drawFrog(canvas, worry) {
-    const c = canvas.getContext('2d');
-    c.clearRect(0, 0, 18, 15);
-    c.drawImage(Sprites.frog(worry ? 'worry' : 'open'), 0, 0);
+    const hat = holiday && holiday.hat, up = hat ? -hat.y : 0, c = canvas.getContext('2d');
+    canvas.height = 15 + up;   // σβήνει και το προηγούμενο σχέδιο
+    c.drawImage(Sprites.frog(worry ? 'worry' : 'open'), 0, up);
+    if (hat) c.drawImage(hat.img, hat.x, 0);
   }
 
   /** Σημεία της σκηνής που πατιούνται: θέση σε pixels της σκηνής, ως προς το κέντρο του terrarium. */
@@ -210,10 +221,14 @@
     { id: 'soil', x: -96, y: 147, w: 192, h: 23, label: 'Χώμα και χαλίκι' },
     { id: 'probe', x: 52, y: 129, w: 13, h: 39, label: 'Αισθητήρας εδάφους' },
   ];
-  function layoutSpots({ cx, unit }) {
-    $('spots').replaceChildren(...SPOTS.map(s => {
+  let layout = null;
+  function layoutSpots(next = layout) {
+    if (!(layout = next)) return;
+    const { W, cx, unit } = layout;
+    const seen = s => cx + s.x + s.w / 2 > 0 && cx + s.x + s.w / 2 < W;   // στο κινητό κάποια στολίδια μένουν έξω από την εικόνα
+    $('spots').replaceChildren(...[...SPOTS, ...(holiday ? holiday.spots.filter(seen) : [])].map(s => {
       const label = s.plant ? CONFIG.plants.find(p => p.id === s.id)?.name : s.label;
-      return label && h('button', { class: 'spot', type: 'button', title: label, 'aria-label': label, onclick: () => describe(s.id),
+      return label && h('button', { class: 'spot', type: 'button', title: label, 'aria-label': label, onclick: () => s.say ? say(s.say) : describe(s.id),
         style: `left:${(cx + s.x) * unit}px;top:${s.y * unit}px;width:${s.w * unit}px;height:${s.h * unit}px` });
     }).filter(Boolean));
   }
@@ -258,7 +273,9 @@
       const say = ADVICE[m.k + (r.dir > 0 ? '+' : '-')];
       if (say) list.push([...say(num(r.value, m.dec), r), link(m.k)]);
     }));
-    if (!list.length) list.push(['Όλα καλά', `Οι μετρήσεις βρίσκονται μέσα στα ιδανικά όρια. Η θερμοκρασία είναι ${num(reading(metric('temperature')).value, 1)} °C, η υγρασία του αέρα ${num(reading(metric('humidity')).value, 1)}% και η υγρασία του χώματος ${num(reading(metric('percentage')).value)}%.`, null]);
+    const allGood = !list.length;
+    if (holiday) list.push(holiday.say(new Date(now())));
+    if (allGood) list.push(['Όλα καλά', `Οι μετρήσεις βρίσκονται μέσα στα ιδανικά όρια. Η θερμοκρασία είναι ${num(reading(metric('temperature')).value, 1)} °C, η υγρασία του αέρα ${num(reading(metric('humidity')).value, 1)}% και η υγρασία του χώματος ${num(reading(metric('percentage')).value)}%.`, null]);
     const calm = store.summary && store.summary.calm;
     if (calm && calm.current > 0 && rs.every(({ r }) => r.level !== 'bad' && !r.stale)) {
       list.push(['Ημέρες χωρίς προβλήματα', `Το terrarium συμπλήρωσε ${count(calm.current, 'ημέρα', 'ημέρες')} χωρίς προβλήματα. ${calm.current >= calm.best ? 'Είναι το μεγαλύτερο διάστημα μέχρι σήμερα!' : `Το μεγαλύτερο διάστημα μέχρι σήμερα είναι ${count(calm.best, 'ημέρα', 'ημέρες')}.`}`, { href: '#rekor', text: 'Δες το ημερολόγιο' }]);
@@ -714,12 +731,12 @@
 
   async function refresh() {
     try {
-      const first = !store.latest, before = version(store.latest);
+      const first = !store.latest, before = version(store.latest), was = holiday;
       store.latest = await api('latest');
       trouble('');
       tickClock();   // μόλις έγινε γνωστή η ώρα του Pi
       renderAll();
-      if (first || before !== version(store.latest)) { sayIndex = 0; say(messages()[0]); }
+      if (first || was !== holiday || before !== version(store.latest)) { sayIndex = 0; say(messages()[0]); }
       loadPage();
     } catch (e) {
       console.error(e);
