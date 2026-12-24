@@ -230,3 +230,6 @@ thingspeak.key
 
 # Sensor calibration (stays on the Pi)
 calibration.json
+
+# Public site build (scripts/build_public.py)
+/_site/
