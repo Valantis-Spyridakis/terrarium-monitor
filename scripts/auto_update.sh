@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Αυτόματη ενημέρωση από το GitHub. Το τρέχει το terrarium-update.timer (ως root).
 #
-# Αν υπάρχει νέα έκδοση στο main: την κατεβάζει, εγκαθιστά νέες βιβλιοθήκες
-# αν άλλαξε το requirements.txt, ξαναγράφει τις υπηρεσίες και ξαναξεκινάει το site.
+# Αν υπάρχει νέα έκδοση στο main: εγκαθιστά νέες βιβλιοθήκες, αν άλλαξε το requirements.txt,
+# κατεβάζει τον κώδικα, ξαναγράφει τις υπηρεσίες και ξαναξεκινάει το site.
 # Δεν κάνει τίποτα αν υπάρχουν τοπικές αλλαγές στο Pi, για να μη χαθούν.
 set -euo pipefail
 
@@ -26,17 +26,25 @@ if ! as_user git diff --quiet || ! as_user git diff --cached --quiet; then
   exit 1
 fi
 
-if ! as_user git merge --ff-only --quiet origin/main; then
+if ! as_user git merge-base --is-ancestor "$OLD" "$NEW"; then
   echo "Το Pi έχει δικά του commits που δεν είναι στο GitHub: η ενημέρωση παραλείπεται." >&2
   exit 1
 fi
+
+# Πρώτα οι βιβλιοθήκες και μετά ο κώδικας. Αν δεν εγκατασταθούν (π.χ. κόπηκε το internet),
+# το site μένει όπως ήταν και η ενημέρωση δοκιμάζεται ξανά την επόμενη νύχτα.
+if ! as_user git diff --quiet "$OLD" "$NEW" -- requirements.txt; then
+  echo "Νέες βιβλιοθήκες..."
+  REQ="$(mktemp)"
+  trap 'rm -f "$REQ"' EXIT
+  as_user git show "$NEW:requirements.txt" > "$REQ"
+  chmod 644 "$REQ"
+  as_user "$DIR/.venv/bin/pip" install --quiet -r "$REQ"
+fi
+
+as_user git merge --ff-only --quiet "$NEW"
 echo "Ενημέρωση ${OLD:0:7} → ${NEW:0:7}:"
 as_user git log --oneline "$OLD..$NEW"
-
-if as_user git diff --name-only "$OLD" "$NEW" | grep -qx requirements.txt; then
-  echo "Νέες βιβλιοθήκες..."
-  as_user "$DIR/.venv/bin/pip" install --quiet -r "$DIR/requirements.txt"
-fi
 
 INTERVAL="$(sed -n 's/^OnUnitActiveSec=//p' /etc/systemd/system/terrarium-read.timer 2>/dev/null || true)"
 "$DIR/scripts/install_units.sh" "$USER_NAME" "${INTERVAL:-15min}" auto
