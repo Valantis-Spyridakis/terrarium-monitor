@@ -180,7 +180,7 @@
   const opened = Date.now(), rehearsed = askedHoliday && +Holidays.rehearsal(askedHoliday, new Date());
   /** Η ώρα για τις γιορτές: του Pi, ή της δοκιμής. */
   const partyTime = () => new Date(rehearsed ? rehearsed + Date.now() - opened : now());
-  const todaysHoliday = () => askedHoliday && askedHoliday !== 'allagi' ? Holidays.get(askedHoliday) : Holidays.on(partyTime());
+  const todaysHoliday = () => askedHoliday ? Holidays.get(askedHoliday) : Holidays.on(partyTime());
   let holiday = null;
   /** Βάζει ή βγάζει τα γιορτινά, με την ημερομηνία του Pi. Ελέγχεται κάθε δευτερόλεπτο, για τις οθόνες που μένουν ανοιχτές. */
   function checkHoliday() {
