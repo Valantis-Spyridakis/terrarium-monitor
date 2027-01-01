@@ -1,8 +1,7 @@
 'use strict';
 /* Οι γιορτές: πότε αρχίζει και πότε τελειώνει η καθεμία, και τα στολίδια της σε pixel art.
    Τα στολίδια μπαίνουν γύρω από το terrarium και στον βάτραχο, ποτέ πάνω σε όσα δείχνουν μετρήσεις.
-   Για δοκιμή, η διεύθυνση /?giorti=xristougenna δείχνει μια γιορτή όποια μέρα κι αν είναι (kamia = καμία,
-   allagi = τα τελευταία 20 δευτερόλεπτα του χρόνου και η αλλαγή στην Πρωτοχρονιά). */
+   Για δοκιμή, η διεύθυνση /?giorti=xristougenna δείχνει μια γιορτή όποια μέρα κι αν είναι (kamia = καμία). */
 const Holidays = (() => {
   const { Buf, rng, rgb, mix, dither } = Sprites;
 
@@ -718,13 +717,9 @@ const Holidays = (() => {
     return LIST.find(x => [year - 1, year].some(y => { const [from, to] = x.when(y); return today >= from && today <= to; })) || null;
   }
 
-  /** Η ώρα όπου αρχίζει μια δοκιμή που θέλει συγκεκριμένη ημέρα: η αλλαγή του χρόνου, ή τα Χριστούγεννα όταν δεν είναι Δεκέμβριος. */
-  function rehearsal(id, date) {
-    const year = date.getFullYear();
-    if (id === 'allagi') return new Date(year, 11, 31, 23, 59, 40);
-    if (id === 'xristougenna' && !counting(date)) return new Date(year, 11, 24, date.getHours(), date.getMinutes(), date.getSeconds());
-    return date;
-  }
+  /** Η ώρα όπου αρχίζει μια δοκιμή. Τα Χριστούγεννα, όταν δεν είναι Δεκέμβριος, δείχνουν την 24η, για να φαίνεται και η αντίστροφη μέτρηση. */
+  const rehearsal = (id, date) => id === 'xristougenna' && !counting(date)
+    ? new Date(date.getFullYear(), 11, 24, date.getHours(), date.getMinutes(), date.getSeconds()) : date;
 
   // ---------- Σχέδια για το CSS ----------
 
