@@ -1,7 +1,8 @@
 'use strict';
 /* Οι γιορτές: πότε αρχίζει και πότε τελειώνει η καθεμία, και τα στολίδια της σε pixel art.
    Τα στολίδια μπαίνουν γύρω από το terrarium και στον βάτραχο, ποτέ πάνω σε όσα δείχνουν μετρήσεις.
-   Για δοκιμή, η διεύθυνση /?giorti=xristougenna δείχνει μια γιορτή όποια μέρα κι αν είναι (kamia = καμία). */
+   Για δοκιμή, η διεύθυνση /?giorti=xristougenna δείχνει μια γιορτή όποια μέρα κι αν είναι (kamia = καμία,
+   allagi = τα τελευταία 20 δευτερόλεπτα του χρόνου και η αλλαγή στην Πρωτοχρονιά). */
 const Holidays = (() => {
   const { Buf, rng, rgb, mix, dither } = Sprites;
 
@@ -105,8 +106,8 @@ const Holidays = (() => {
     for (let i = -2; i <= 2; i++) b.stamp(['.oo...oo.', 'orro.orro', 'orrrorrro', '.orrwrro.', '..orrro..', '.orororo.', '.oro.oro.', '..o...o..'], { r: bow, o: mix(bow, '#2a0d0a', 0.55), w: mix(bow, '#ffffff', 0.5) }, cx + i * 46 - 4, 26);
   }
 
-  function snowflakes(b, cx) {
-    [[-78, 9], [-52, 16], [-22, 8], [12, 15], [40, 9]].forEach(([dx, y], i) => {
+  function snowflakes(b, cx, places = [[-78, 9], [-52, 16], [-22, 8], [12, 15], [40, 9]]) {
+    places.forEach(([dx, y], i) => {
       b.line(cx + dx, 0, cx + dx, y - 1, '#a3ab9c');
       b.stamp(['...w...', '.w.w.w.', '..www..', 'wwwwwww', '..www..', '.w.w.w.', '...w...'], { w: i % 2 ? '#ffffff' : '#eaf6ff' }, cx + dx - 3, y);
     });
@@ -154,6 +155,34 @@ const Holidays = (() => {
     at.forEach(([x, yy]) => { b.rect(x, yy, 2, 2, '#ffd24a'); b.set(x, yy, '#fff3bd'); b.set(x + 1, yy + 1, '#e8a12c'); });
   }
   const newYear = date => date.getFullYear() + (date.getMonth() > 5 ? 1 : 0);
+
+  // Η αντίστροφη μέτρηση: ένας πίνακας στον τοίχο, με ημέρες, ώρες, λεπτά και δευτερόλεπτα
+  const TINY = { 'Α': '.#.|#.#|###|#.#|#.#', 'Δ': '..#..|.#.#.|.#.#.|#...#|#####', 'Ε': '###|#..|##.|#..|###', 'Η': '#.#|#.#|###|#.#|#.#', 'Λ': '..#..|.#.#.|.#.#.|#...#|#...#', 'Μ': '#...#|##.##|#.#.#|#...#|#...#', 'Π': '###|#.#|#.#|#.#|#.#',
+    'Ρ': '###|#.#|###|#..|#..', 'Σ': '###|#..|.#.|#..|###', 'Τ': '###|.#.|.#.|.#.|.#.', 'Υ': '#.#|#.#|.#.|.#.|.#.', 'Ω': '.###.|#...#|#...#|.#.#.|##.##', '.': '.|.|.|.|#' };
+  const BOARD = { w: 115, h: 25, x: -57, y: 1 };   // x: ως προς το κέντρο του terrarium
+  const counting = date => date.getMonth() === 11;
+  function countdownBoard(b, cx) {
+    const x = cx + BOARD.x, { y, w, h } = BOARD;
+    b.rect(x + 20, 0, 1, y, '#a3ab9c'); b.rect(x + w - 21, 0, 1, y, '#a3ab9c');
+    b.rect(x, y, w, h, '#5a1712'); b.rect(x + 1, y + 1, w - 2, h - 2, '#b8352c'); b.rect(x + 1, y + 1, w - 2, 1, '#e4664f');
+    for (let i = 0; i < 4; i++) b.rect(x + 2 + i * 28, y + 2, 27, h - 4, '#2a1715');
+  }
+  /** Οι αριθμοί και οι λέξεις του πίνακα. Ζωγραφίζονται πάνω από τη σκιά της νύχτας, μία φορά το δευτερόλεπτο. */
+  let boardPic = null, boardLeft = -1;
+  function countdown({ pic, cx, date }) {
+    const left = Math.max(0, Math.ceil((day(date.getFullYear() + 1, 1, 1) - date) / 1000));
+    if (left !== boardLeft) {
+      const b = new Buf(BOARD.w, BOARD.h);
+      [[Math.floor(left / 86400), 'ΗΜΕΡΕΣ'], [Math.floor(left / 3600) % 24, 'ΩΡΕΣ'], [Math.floor(left / 60) % 60, 'ΛΕΠΤΑ'], [left % 60, 'ΔΕΥΤ.']].forEach(([number, word], n) => {
+        const x0 = 2 + n * 28, letters = [...word].map(ch => TINY[ch].split('|'));
+        digits(String(number).padStart(2, '0'), (i, j) => { b.rect(x0 + 2 + i * 2 + (i > 5 ? 1 : 0), 3 + j * 2, 2, 2, '#ffd24a'); b.set(x0 + 2 + i * 2 + (i > 5 ? 1 : 0), 3 + j * 2, '#fff3bd'); });
+        let x = x0 + (27 - letters.reduce((sum, l) => sum + l[0].length + 1, -1) >> 1);
+        letters.forEach(l => { l.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') b.set(x + i, 18 + j, '#fff3da'); })); x += l[0].length + 1; });
+      });
+      boardPic = b.canvas(); boardLeft = left;
+    }
+    pic(boardPic, cx + BOARD.x, BOARD.y);
+  }
 
   function vasilopita(b, x, y, year) {   // x: κέντρο
     b.rect(x - 23, y - 2, 47, 2, '#dfe6ea'); b.rect(x - 21, y, 43, 1, '#93a2ab');
@@ -542,12 +571,12 @@ const Holidays = (() => {
 
   /* id: το όνομα στη διεύθυνση και στα χρώματα του style.css
      when: πρώτη και τελευταία ημέρα, για την περίοδο που αρχίζει μέσα στο έτος y. Αν δύο γιορτές πέσουν μαζί, ισχύει η πρώτη της λίστας
-     say: τι λέει ο βάτραχος · spots: στολίδια που πατιούνται, σε pixels της σκηνής ως προς το κέντρο του terrarium
+     say: τι λέει ο βάτραχος · spots: στολίδια που πατιούνται, σε pixels της σκηνής ως προς το κέντρο του terrarium (με when: μόνο όσες ημέρες υπάρχουν)
      wall, table: στολίδια πίσω και μπροστά από το terrarium · sky, window, beside, glow: όσα είναι στο παράθυρο, δίπλα στον βάτραχο ή ανάβουν
      hat, icon, motif, trim: καπέλο του βατράχου, εικονίδιο της κεφαλίδας, σχέδιο στο φόντο, γιρλάντα κάτω από την κεφαλίδα */
   const LIST = [
     {
-      id: 'protoxronia', name: 'Πρωτοχρονιά', when: y => [day(y, 12, 31), day(y + 1, 1, 2)], snow: true,
+      id: 'protoxronia', name: 'Πρωτοχρονιά', when: y => [day(y, 1, 1), day(y, 1, 2)], snow: true,
       say: date => ['Καλή χρονιά!', `Εύχομαι το ${newYear(date)} να είναι γεμάτο υγεία, χαρά και πράσινα φύλλα. Τα στολίδια υπάρχουν μόνο στην εικόνα: στο πραγματικό terrarium δεν άλλαξε τίποτα.`],
       spots: [TREE, { x: 105, y: 148, w: 46, h: 22, label: 'Βασιλόπιτα',
         say: ['Η βασιλόπιτα', 'Κόβεται την Πρωτοχρονιά, στη γιορτή του Αγίου Βασιλείου. Σε ένα κομμάτι της είναι κρυμμένο το φλουρί, και όποιος το βρει θεωρείται ο τυχερός της χρονιάς.'] }],
@@ -566,16 +595,19 @@ const Holidays = (() => {
     },
     {
       id: 'xristougenna', name: 'Χριστούγεννα', when: y => [day(y, 12, 8), day(y + 1, 1, 6)], snow: true,
-      say: date => [date.getMonth() === 11 && date.getDate() <= 25 ? 'Καλά Χριστούγεννα!' : 'Χρόνια πολλά!', 'Στόλισα δέντρο και καραβάκι δίπλα στο terrarium. Τα στολίδια υπάρχουν μόνο στην εικόνα: τα φυτά συνεχίζουν κανονικά τη ζωή τους μέσα στο γυαλί.'],
+      say: date => [!counting(date) ? 'Χρόνια πολλά!' : date.getDate() <= 25 ? 'Καλά Χριστούγεννα!' : date.getDate() < 31 ? 'Χρόνια πολλά!' : 'Απόψε αλλάζει ο χρόνος!',
+        `Στόλισα δέντρο και καραβάκι δίπλα στο terrarium. ${counting(date) ? `Ο πίνακας στον τοίχο μετράει αντίστροφα για το ${newYear(date)}. ` : ''}Τα στολίδια υπάρχουν μόνο στην εικόνα: τα φυτά συνεχίζουν κανονικά τη ζωή τους μέσα στο γυαλί.`],
       spots: [TREE, { x: 104, y: 114, w: 48, h: 56, label: 'Καραβάκι',
-        say: ['Το καραβάκι', 'Στα ελληνικά νησιά και στα παράλια στόλιζαν παλιά καραβάκια αντί για δέντρα. Συνδέονται με τους ναυτικούς και με τον προστάτη τους, τον Άγιο Νικόλαο, που γιορτάζει στις 6 Δεκεμβρίου.'] }],
-      wall(b, { cx }) { snowflakes(b, cx); tree(b, cx - 126, 169); boat(b, cx + 128, 169); },
+        say: ['Το καραβάκι', 'Στα ελληνικά νησιά και στα παράλια στόλιζαν παλιά καραβάκια αντί για δέντρα. Συνδέονται με τους ναυτικούς και με τον προστάτη τους, τον Άγιο Νικόλαο, που γιορτάζει στις 6 Δεκεμβρίου.'] },
+        { ...BOARD, when: counting, label: 'Αντίστροφη μέτρηση',
+          say: ['Η αντίστροφη μέτρηση', 'Δείχνει πόσος χρόνος μένει ως την Πρωτοχρονιά. Μόλις μηδενίσει, το site αλλάζει μόνο του και βάζει τα πρωτοχρονιάτικα στολίδια.'] }],
+      wall(b, { cx, date }) { if (counting(date)) { countdownBoard(b, cx); snowflakes(b, cx, [[-78, 9], [78, 9]]); } else snowflakes(b, cx); tree(b, cx - 126, 169); boat(b, cx + 128, 169); },
       table(b, { cx }) {
         garland(b, cx, '#d8392f'); snowman(b, cx + 52, 59);
         gift(b, cx - 109, 176, 14, 12, '#2f74b8', '#ffd24a'); gift(b, cx + 95, 177, 13, 10, '#d8392f', '#fff3da');
       },
       window: snowfall,
-      glow: twinkle,
+      glow(room) { twinkle(room); if (counting(room.date)) countdown(room); },
       hat: { x: 2, y: -9, pal: { k: '#5a1712', r: '#d8392f', R: '#a3241f', w: '#fff8ee', s: '#cfd3dc' },
         rows: ['.....kkkk.....', '...kkrrrrkk...', '..krrrrrrrrk..', '.krrrrrrRkrRk.', '.krrrrrRk.kwwk', 'krrrrrrRk.kwsk', 'kwwwwwwwwwwkk.', 'wwwwwwwwwwwws.', 'wwwwwwwwwwwss.', '.ssssssssssss.'] },
       icon: ['.......yy.......', '......yyyy......', '.......kk.......', '......kggk......', '.....kglggk.....', '....kgrgggGk....', '...kkgggyGGkk...', '....kglgggGk....', '...kgyggrgGGk...', '..kgglgggggGGk..', '.kkkgggyggGGkkk.', '..kgrlggggrGGk..', '.kglggygggggGGk.', 'kkkkkkknnkkkkkkk', '......knNk......', '......kkkk......'],
@@ -686,6 +718,14 @@ const Holidays = (() => {
     return LIST.find(x => [year - 1, year].some(y => { const [from, to] = x.when(y); return today >= from && today <= to; })) || null;
   }
 
+  /** Η ώρα όπου αρχίζει μια δοκιμή που θέλει συγκεκριμένη ημέρα: η αλλαγή του χρόνου, ή τα Χριστούγεννα όταν δεν είναι Δεκέμβριος. */
+  function rehearsal(id, date) {
+    const year = date.getFullYear();
+    if (id === 'allagi') return new Date(year, 11, 31, 23, 59, 40);
+    if (id === 'xristougenna' && !counting(date)) return new Date(year, 11, 24, date.getHours(), date.getMinutes(), date.getSeconds());
+    return date;
+  }
+
   // ---------- Σχέδια για το CSS ----------
 
   const GREENS = ['#0f380f', '#306230', '#8bac0f', '#c4de4a'];   // για το θέμα Ρετρό
@@ -729,5 +769,5 @@ const Holidays = (() => {
     else delete document.documentElement.dataset.holiday;
   }
 
-  return { get, on, dress };
+  return { get, on, dress, rehearsal };
 })();
