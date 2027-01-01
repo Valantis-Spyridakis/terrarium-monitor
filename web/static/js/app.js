@@ -177,10 +177,14 @@
   function lampOn() { const r = reading(metric('lux')); return !r.stale && r.value >= CONFIG.lightOnLux; }
 
   const askedHoliday = new URLSearchParams(location.search).get('giorti');   // για δοκιμή (δες holidays.js)
+  const opened = Date.now(), rehearsed = askedHoliday && +Holidays.rehearsal(askedHoliday, new Date());
+  /** Η ώρα για τις γιορτές: του Pi, ή της δοκιμής. */
+  const partyTime = () => new Date(rehearsed ? rehearsed + Date.now() - opened : now());
+  const todaysHoliday = () => askedHoliday && askedHoliday !== 'allagi' ? Holidays.get(askedHoliday) : Holidays.on(partyTime());
   let holiday = null;
-  /** Βάζει ή βγάζει τα γιορτινά, με την ημερομηνία του Pi. Ελέγχεται κάθε λεπτό, για τις οθόνες που μένουν ανοιχτές. */
+  /** Βάζει ή βγάζει τα γιορτινά, με την ημερομηνία του Pi. Ελέγχεται κάθε δευτερόλεπτο, για τις οθόνες που μένουν ανοιχτές. */
   function checkHoliday() {
-    const next = askedHoliday ? Holidays.get(askedHoliday) : Holidays.on(new Date(now())), id = next ? next.id : undefined;
+    const next = todaysHoliday(), id = next ? next.id : undefined;
     if (!askedHoliday && saved.holiday !== id) save({ holiday: id });
     if (next !== holiday || document.documentElement.dataset.holiday !== id) { holiday = next; Holidays.dress(holiday); layoutSpots(); }
   }
@@ -195,9 +199,15 @@
       hot: temp.level !== 'good' && temp.dir > 0,
       mood: all.some(r => r.level === 'bad') ? 'worry' : 'open',
       co2Color: { good: '#6be05a', warn: '#ffc93c', bad: '#ff5a45' }[co2.level],
-      hour: d.getHours() + d.getMinutes() / 60, date: d, holiday,
+      hour: d.getHours() + d.getMinutes() / 60, date: partyTime(), clock: partyTime, holiday,
     });
     drawFrog($('portrait'), all.some(r => r.level === 'bad'));
+  }
+  /** Μία φορά σε κάθε δευτερόλεπτο, μόλις αλλάξει: προχωράει η αντίστροφη μέτρηση και, όταν έρθει η ώρα, αλλάζει η γιορτή. */
+  function everySecond() {
+    if (todaysHoliday() !== holiday) { tickClock(); renderScene(); sayIndex = 0; say(messages()[0]); }
+    if (holiday && holiday.id === 'xristougenna') Scene.redraw();
+    setTimeout(everySecond, 1005 - partyTime() % 1000);
   }
   function drawFrog(canvas, worry) {
     const hat = holiday && holiday.hat, up = hat ? -hat.y : 0, c = canvas.getContext('2d');
@@ -226,7 +236,7 @@
     if (!(layout = next)) return;
     const { W, cx, unit } = layout;
     const seen = s => cx + s.x + s.w / 2 > 0 && cx + s.x + s.w / 2 < W;   // στο κινητό κάποια στολίδια μένουν έξω από την εικόνα
-    $('spots').replaceChildren(...[...SPOTS, ...(holiday ? holiday.spots.filter(seen) : [])].map(s => {
+    $('spots').replaceChildren(...[...SPOTS, ...(holiday ? holiday.spots.filter(s => seen(s) && (!s.when || s.when(partyTime()))) : [])].map(s => {
       const label = s.plant ? CONFIG.plants.find(p => p.id === s.id)?.name : s.label;
       return label && h('button', { class: 'spot', type: 'button', title: label, 'aria-label': label, onclick: () => s.say ? say(s.say) : describe(s.id),
         style: `left:${(cx + s.x) * unit}px;top:${s.y * unit}px;width:${s.w * unit}px;height:${s.h * unit}px` });
@@ -274,7 +284,7 @@
       if (say) list.push([...say(num(r.value, m.dec), r), link(m.k)]);
     }));
     const allGood = !list.length;
-    if (holiday) list.push(holiday.say(new Date(now())));
+    if (holiday) list.push(holiday.say(partyTime()));
     if (allGood) list.push(['Όλα καλά', `Οι μετρήσεις βρίσκονται μέσα στα ιδανικά όρια. Η θερμοκρασία είναι ${num(reading(metric('temperature')).value, 1)} °C, η υγρασία του αέρα ${num(reading(metric('humidity')).value, 1)}% και η υγρασία του χώματος ${num(reading(metric('percentage')).value)}%.`, null]);
     const calm = store.summary && store.summary.calm;
     if (calm && calm.current > 0 && rs.every(({ r }) => r.level !== 'bad' && !r.stale)) {
@@ -773,6 +783,7 @@
   refresh();
   if (new URLSearchParams(location.search).has('kiosk')) kiosk(true);
 
+  everySecond();
   setInterval(() => { tickClock(); renderFresh(); if (document.body.classList.contains('kiosk')) describe('frog'); }, 10e3);
   setInterval(() => { if (!document.hidden) refresh(); }, 60e3);
   setInterval(() => { if (!document.hidden && page === 'systima') loadPi(); }, 10e3);

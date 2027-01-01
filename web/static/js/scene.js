@@ -12,7 +12,7 @@ const Scene = (() => {
 
   let canvas, ctx, W = 320, cx = 160;
   let layers = null, layersKey = '';
-  let state = { lamp: false, humidity: null, co2: null, temperature: null, soil: null, dry: 0, mood: 'open', hour: 12, date: new Date(), holiday: null };
+  let state = { lamp: false, humidity: null, co2: null, temperature: null, soil: null, dry: 0, mood: 'open', hour: 12, date: new Date(), clock: () => new Date(), holiday: null };   // clock: η ώρα αυτή τη στιγμή, για την αντίστροφη μέτρηση
   let theme = 'day', motion = 'full', timer = null, frame = 0;
   let drops = [], motes = [];
   let onLayout = () => {};
@@ -468,7 +468,7 @@ const Scene = (() => {
     if (!layers) return;
     const moving = motion !== 'off', wind = moving ? 1 : 0;
     ctx.globalCompositeOperation = 'source-over';
-    const holiday = state.holiday, room = { dot, pic: (img, x, y) => ctx.drawImage(img, x, y), frame, moving, cx, day: layers.day, date: state.date };
+    const holiday = state.holiday, room = { dot, pic: (img, x, y) => ctx.drawImage(img, x, y), frame, moving, cx, day: layers.day, date: state.clock() };
     ctx.drawImage(layers.back, 0, 0);
     if (holiday && holiday.window) holiday.window(room);
     const plants = z => PLANTS.forEach(([name, dx, y, flip, layer], i) => {
@@ -605,6 +605,7 @@ const Scene = (() => {
     setTheme(t) { theme = t; if (canvas) draw(); },
     setMotion(m) { motion = m; if (canvas) { schedule(); draw(); } },
     resize: () => canvas && resize(),
+    redraw: () => { if (canvas && visible && !timer && !document.hidden) draw(); },   // όταν η κίνηση είναι κλειστή
     sunTimes, daylight,
   };
 })();
